@@ -276,6 +276,31 @@ public class MonitoringStateEngineTests
     }
 
     [Fact]
+    public void 두절_중인_장비가_설정에서_빠지면_해제로_남긴다()
+    {
+        Apply(Config());
+        _engine.CheckDevices(T0.AddSeconds(13)); // 001·002 모두 두절
+
+        var events = Apply(new MonitoringConfig([CrpChannel()], [Zone(1, "1라인", 16, 4, 1, "001")], ThresholdSettings.Default), T0.AddSeconds(20));
+
+        var cleared = events.Where(e => e.Category == MonitoringEventCategory.DeviceOffline).ToList();
+        Assert.Equal(["001", "002"], cleared.Select(e => e.SourceId).Order());
+        Assert.All(cleared, e => Assert.Equal(MonitoringEventChange.Cleared, e.Change));
+        Assert.All(cleared, e => Assert.Contains("설정 변경", e.Detail));
+    }
+
+    [Fact]
+    public void 두절_중인_장비가_그대로_남으면_해제하지_않는다()
+    {
+        Apply(Config());
+        _engine.CheckDevices(T0.AddSeconds(13));
+
+        var events = Apply(Config(name: "이름만 바꿈"), T0.AddSeconds(20));
+
+        Assert.DoesNotContain(events, e => e.Category == MonitoringEventCategory.DeviceOffline);
+    }
+
+    [Fact]
     public void 두절된_장비의_칸은_두절로_보이고_다시_받으면_복구_한_건()
     {
         Apply(Config());

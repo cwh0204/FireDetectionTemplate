@@ -1,0 +1,207 @@
+<UserControl x:Class="FireDetectionTemplate.Views.FireAlarmView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vma="clr-namespace:FireDetectionTemplate.ViewModels.Alarms"
+             d:DataContext="{d:DesignInstance Type=vma:AlarmPanelViewModel}"
+             d:DesignHeight="900"
+             d:DesignWidth="1600"
+             mc:Ignorable="d">
+
+    <!-- 바탕을 비워 두어 팝업·띠가 없을 때는 아래 화면이 그대로 눌린다 -->
+    <Grid>
+        <!-- ============ 접었을 때: 헤더 아래 빨간 띠 ============ -->
+        <Border Height="48"
+                Margin="0,58,0,0"
+                Padding="24,0"
+                VerticalAlignment="Top"
+                Background="{StaticResource DetectorAlarmBrush}"
+                Visibility="{Binding IsFireBannerVisible, Converter={StaticResource BoolToVis}}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Path Width="20"
+                      Height="20"
+                      Margin="0,0,12,0"
+                      VerticalAlignment="Center"
+                      Data="{StaticResource IconAlert}"
+                      Stretch="Uniform"
+                      Stroke="White"
+                      StrokeEndLineCap="Round"
+                      StrokeLineJoin="Round"
+                      StrokeStartLineCap="Round"
+                      StrokeThickness="2" />
+                <TextBlock Grid.Column="1"
+                           VerticalAlignment="Center"
+                           FontSize="16"
+                           FontWeight="Bold"
+                           Foreground="White">
+                    <Run Text="{Binding FireTitle, Mode=OneWay}" />
+                    <Run FontSize="13.5" FontWeight="SemiBold" Text="  ·  확인 안 한 경보" />
+                    <Run FontSize="13.5" Text="{Binding UnacknowledgedFireCount, Mode=OneWay}" /><Run FontSize="13.5" FontWeight="SemiBold" Text="건" />
+                </TextBlock>
+                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                    <Button Margin="0,0,8,0"
+                            Command="{Binding SilenceBuzzerCommand}"
+                            Content="부저 정지"
+                            IsEnabled="{Binding IsBuzzerOn}"
+                            Style="{StaticResource SecondaryButtonStyle}" />
+                    <Button Command="{Binding ExpandFireCommand}"
+                            Content="경보 목록 펼치기"
+                            Style="{StaticResource SecondaryButtonStyle}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ============ 펼쳤을 때: 화재 경보 팝업 ============ -->
+        <Grid Background="#660F172A" Visibility="{Binding IsFirePopupVisible, Converter={StaticResource BoolToVis}}">
+            <Border Width="1120"
+                    MaxHeight="760"
+                    Margin="40"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Background="{StaticResource SurfaceBrush}"
+                    BorderBrush="{StaticResource DetectorAlarmBrush}"
+                    BorderThickness="3"
+                    CornerRadius="16"
+                    Effect="{StaticResource ModalShadow}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- 제목 + 조작 -->
+                    <Border Padding="24,16"
+                            Background="{StaticResource DetectorAlarmBrush}"
+                            CornerRadius="12,12,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Path Width="28"
+                                  Height="28"
+                                  Margin="0,0,14,0"
+                                  VerticalAlignment="Center"
+                                  Data="{StaticResource IconAlert}"
+                                  Stretch="Uniform"
+                                  Stroke="White"
+                                  StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round"
+                                  StrokeStartLineCap="Round"
+                                  StrokeThickness="2" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock FontSize="22"
+                                           FontWeight="Bold"
+                                           Foreground="White"
+                                           Text="{Binding FireTitle}" />
+                                <TextBlock Margin="0,3,0,0"
+                                           FontSize="13"
+                                           Foreground="White"
+                                           Opacity="0.9">
+                                    <Run Text="확인 안 한 경보" />
+                                    <Run FontWeight="Bold" Text="{Binding UnacknowledgedFireCount, Mode=OneWay}" /><Run Text="건. 확인해야 목록에서 정리됩니다." />
+                                </TextBlock>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2"
+                                        VerticalAlignment="Center"
+                                        Orientation="Horizontal">
+                                <Button Margin="0,0,8,0"
+                                        Command="{Binding SilenceBuzzerCommand}"
+                                        Content="부저 정지"
+                                        IsEnabled="{Binding IsBuzzerOn}"
+                                        Style="{StaticResource SecondaryButtonStyle}" />
+                                <Button Margin="0,0,8,0"
+                                        Command="{Binding AcknowledgeAllFiresCommand}"
+                                        Content="모두 확인"
+                                        Style="{StaticResource SecondaryButtonStyle}" />
+                                <Button Command="{Binding CollapseFireCommand}"
+                                        Content="접기"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        ToolTip="접어도 화면 위에 빨간 띠로 남고, 새 화재가 나면 다시 펼쳐집니다" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- 경보 목록 -->
+                    <ScrollViewer Grid.Row="1"
+                                  Padding="20,16,20,8"
+                                  VerticalScrollBarVisibility="Auto">
+                        <ItemsControl Focusable="False" ItemsSource="{Binding Fires}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vma:FireAlarmRow}">
+                                    <Border Style="{StaticResource FireRowBorderStyle}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="90" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="130" />
+                                                <ColumnDefinition Width="80" />
+                                                <ColumnDefinition Width="230" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock VerticalAlignment="Center"
+                                                       FontFamily="Consolas"
+                                                       FontSize="14"
+                                                       FontWeight="Bold"
+                                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                                       Text="{Binding TimeText}" />
+                                            <TextBlock Grid.Column="1"
+                                                       VerticalAlignment="Center"
+                                                       FontSize="15"
+                                                       FontWeight="Bold"
+                                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                                       Text="{Binding LocationText}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="2"
+                                                       VerticalAlignment="Center"
+                                                       FontSize="14"
+                                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                                       Text="{Binding CauseText}" />
+                                            <TextBlock Grid.Column="3"
+                                                       VerticalAlignment="Center"
+                                                       FontFamily="Consolas"
+                                                       FontSize="14"
+                                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                                       Text="{Binding TemperatureText}" />
+                                            <TextBlock Grid.Column="4"
+                                                       Style="{StaticResource FireRowStateTextStyle}"
+                                                       Text="{Binding StateText}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <StackPanel Grid.Column="5" Orientation="Horizontal">
+                                                <Button Margin="0,0,8,0"
+                                                        Command="{Binding DataContext.ShowFireZoneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        Content="구역 보기"
+                                                        Style="{StaticResource SecondaryButtonStyle}" />
+                                                <Button Command="{Binding DataContext.AcknowledgeFireCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        Content="확인">
+                                                    <Button.Style>
+                                                        <Style BasedOn="{StaticResource PrimaryButtonStyle}" TargetType="Button">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding State}" Value="{x:Static vma:FireRowState.AcknowledgedActive}">
+                                                                    <Setter Property="Visibility" Value="Hidden" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

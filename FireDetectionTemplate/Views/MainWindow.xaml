@@ -1,9 +1,10 @@
-<Window x:Class="FireDetectionTemplate.Views.MainWindow"
+﻿<Window x:Class="FireDetectionTemplate.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:models="clr-namespace:FireDetectionTemplate.Models"
+        xmlns:views="clr-namespace:FireDetectionTemplate.Views"
         xmlns:vm="clr-namespace:FireDetectionTemplate.ViewModels"
         Title="{Binding ProductName}"
         MinWidth="1024"
@@ -20,7 +21,7 @@
         층 순서 (아래 → 위)
         1. 헤더 + 현재 화면
         2. 모달 (확인 창 등, INavigationService)
-        3. 화재 경보 오버레이 (7단계에서 추가, 모달보다 위에 떠야 함 - Docs/설계.md 6절)
+        3. 화재 경보 팝업 / 접으면 빨간 띠 (모달보다 위 - Docs/설계.md 6절)
     -->
     <Grid>
         <Grid>
@@ -40,6 +41,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
@@ -79,21 +81,24 @@
                             <RadioButton Content="상태판"
                                          GroupName="AppPage"
                                          IsChecked="{Binding SelectedPage, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static models:AppPage.Overview}}"
-                                         Style="{StaticResource ModeTabStyle}" />
+                                         Style="{StaticResource ModeTabStyle}"
+                                         Width="104" />
                             <RadioButton Content="조회"
                                          GroupName="AppPage"
                                          IsChecked="{Binding SelectedPage, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static models:AppPage.History}}"
-                                         Style="{StaticResource ModeTabStyle}" />
+                                         Style="{StaticResource ModeTabStyle}"
+                                         Width="104" />
                             <RadioButton Content="설정"
                                          GroupName="AppPage"
                                          IsChecked="{Binding SelectedPage, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static models:AppPage.Settings}}"
-                                         Style="{StaticResource ModeTabStyle}" />
+                                         Style="{StaticResource ModeTabStyle}"
+                                         Width="104" />
                         </StackPanel>
                     </Border>
 
                     <!-- 구역 상태 요약 (누르면 구역 상세) -->
                     <ScrollViewer Grid.Column="2"
-                                  Margin="24,0"
+                                  Margin="20,0,16,0"
                                   VerticalAlignment="Center"
                                   HorizontalScrollBarVisibility="Auto"
                                   VerticalScrollBarVisibility="Disabled">
@@ -128,8 +133,49 @@
                         </ItemsControl>
                     </ScrollViewer>
 
-                    <!-- 시계 -->
+                    <!-- 부저 꺼짐 표시 + 알림 (화재 외 이상) -->
                     <StackPanel Grid.Column="3"
+                                Margin="0,0,20,0"
+                                VerticalAlignment="Center"
+                                Orientation="Horizontal">
+                        <Border Margin="0,0,10,0"
+                                Padding="8,3"
+                                VerticalAlignment="Center"
+                                Background="{StaticResource WarningBgBrush}"
+                                BorderBrush="{StaticResource WarningFgBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                ToolTip="실행 옵션 --mute로 부저를 껐습니다 (개발·시험용)"
+                                Visibility="{Binding Alarms.IsMuted, Converter={StaticResource BoolToVis}}">
+                            <TextBlock FontSize="12"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource WarningFgBrush}"
+                                       Text="부저 꺼짐" />
+                        </Border>
+                        <Button Command="{Binding Alarms.ToggleNoticePanelCommand}"
+                                Style="{StaticResource NoticeButtonStyle}"
+                                ToolTip="화재 외 이상 (장비 통신 두절·고장·주의)">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Width="15"
+                                      Height="15"
+                                      Margin="0,0,7,0"
+                                      Data="{StaticResource IconAlert}"
+                                      Stretch="Uniform"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round"
+                                      StrokeStartLineCap="Round"
+                                      StrokeThickness="1.75" />
+                                <TextBlock Text="알림" />
+                                <TextBlock Margin="6,0,0,0"
+                                           FontWeight="Bold"
+                                           Text="{Binding Alarms.UnacknowledgedNoticeCount}" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- 시계 -->
+                    <StackPanel Grid.Column="4"
                                 Margin="0,0,20,0"
                                 VerticalAlignment="Center">
                         <TextBlock HorizontalAlignment="Right"
@@ -145,7 +191,7 @@
                     </StackPanel>
 
                     <!-- 종료 -->
-                    <Button Grid.Column="4"
+                    <Button Grid.Column="5"
                             Background="{StaticResource SubtleSurfaceBrush}"
                             BorderBrush="{StaticResource BorderDefaultBrush}"
                             BorderThickness="1"
@@ -169,11 +215,38 @@
                 </Grid>
             </Border>
 
-            <!-- 현재 화면 -->
-            <ContentControl Grid.Row="1" Content="{Binding Navigation.CurrentViewModel}" />
+            <!-- 현재 화면 (화재 띠가 떠 있으면 그만큼 내려서 가리지 않게) -->
+            <ContentControl Grid.Row="1" Content="{Binding Navigation.CurrentViewModel}">
+                <ContentControl.Style>
+                    <Style TargetType="ContentControl">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Alarms.IsFireBannerVisible}" Value="True">
+                                <Setter Property="Margin" Value="0,48,0,0" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ContentControl.Style>
+            </ContentControl>
         </Grid>
+
+        <!-- 알림 패널 (화재 외 이상, 오른쪽) -->
+        <views:NoticePanelView DataContext="{Binding Alarms}" Visibility="{Binding IsNoticePanelOpen, Converter={StaticResource BoolToVis}}">
+            <views:NoticePanelView.Style>
+                <Style TargetType="views:NoticePanelView">
+                    <Setter Property="Margin" Value="0,58,0,0" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsFireBannerVisible}" Value="True">
+                            <Setter Property="Margin" Value="0,106,0,0" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </views:NoticePanelView.Style>
+        </views:NoticePanelView>
 
         <!-- 모달 층 -->
         <ContentControl Content="{Binding Navigation.CurrentModalViewModel}" />
+
+        <!-- 화재 경보 층: 모달보다 위 (설정·확인 창 뒤에 가려지지 않게) -->
+        <views:FireAlarmView DataContext="{Binding Alarms}" />
     </Grid>
 </Window>

@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Threading;
 using FireDetectionTemplate.Models;
 using FireDetectionTemplate.Services;
+using FireDetectionTemplate.Services.Alarms;
 using FireDetectionTemplate.Services.Communication.Protocols;
 using FireDetectionTemplate.Services.Communication.Protocols.Crp;
 using FireDetectionTemplate.Services.Communication.Reception;
@@ -17,6 +18,7 @@ using FireDetectionTemplate.Services.Security;
 using FireDetectionTemplate.Services.Storage;
 using FireDetectionTemplate.Services.Storage.Migrations;
 using FireDetectionTemplate.ViewModels;
+using FireDetectionTemplate.ViewModels.Alarms;
 using FireDetectionTemplate.ViewModels.Dialogs;
 using FireDetectionTemplate.ViewModels.Monitoring;
 using FireDetectionTemplate.Views;
@@ -69,7 +71,8 @@ public partial class App : Application
                     previous.ProcessId, previous.StartedAt);
             }
 
-            _host = CreateHost();
+            bool mute = e.Args.Any(a => string.Equals(a, "--mute", StringComparison.OrdinalIgnoreCase));
+            _host = CreateHost(mute);
 
             int schemaVersion = _host.Services.GetRequiredService<IDatabaseInitializer>().Initialize();
             Log.Information("DB 준비 완료 ({DatabasePath}, 스키마 v{SchemaVersion})", AppPaths.AppDatabasePath, schemaVersion);
@@ -86,6 +89,7 @@ public partial class App : Application
             };
 
             _host.Services.GetRequiredService<MonitoringBoardViewModel>().Start(); // 감시 화면 1초 갱신 (UI 스레드)
+            _host.Services.GetRequiredService<AlarmPanelViewModel>().Start(); // 경보 변화 즉시 반영 (UI 스레드)
             MainWindow = mainWindow;
             mainWindow.Show();
             Log.Information("메인 창 표시");
@@ -160,7 +164,8 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    private static IHost CreateHost()
+    /// <param name="mute">실행 옵션 --mute: 부저를 내지 않음 (개발·시험용)</param>
+    private static IHost CreateHost(bool mute)
     {
         // 작업 폴더가 아니라 실행 파일 폴더를 기준으로 설정 파일 등을 찾는다.
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
@@ -170,12 +175,12 @@ public partial class App : Application
 
         builder.Services.AddSerilog();
 
-        ConfigureServices(builder.Services);
+        ConfigureServices(builder.Services, mute);
 
         return builder.Build();
     }
 
-    private static void ConfigureServices(IServiceCollection services)
+    private static void ConfigureServices(IServiceCollection services, bool mute)
     {
         // 공통
         services.AddSingleton(TimeProvider.System);
@@ -207,6 +212,13 @@ public partial class App : Application
         services.AddSingleton<IMonitoringEventHandler, MonitoringEventLogger>();
         services.AddHostedService<MonitoringStateService>();
 
+        // 경보 (화재 팝업·부저·알림 목록). 부저 외 출력(경광등 등)은 IBuzzer 구현체를 추가한다.
+        if (mute) services.AddSingleton<IBuzzer, MutedBuzzer>();
+        else services.AddSingleton<IBuzzer, SoundBuzzer>();
+        services.AddSingleton<AlarmService>();
+        services.AddSingleton<IAlarmService>(sp => sp.GetRequiredService<AlarmService>());
+        services.AddSingleton<IMonitoringEventHandler>(sp => sp.GetRequiredService<AlarmService>());
+
         // 화면 전환·다이얼로그
         services.AddSingleton<INavigationService, NavigationService>();
         services.AddSingleton<IDialogService, DialogService>();
@@ -214,6 +226,7 @@ public partial class App : Application
 
         // ViewModels (상태를 유지하는 화면은 Singleton, 들어갈 때마다 새로 읽는 화면은 Transient)
         services.AddSingleton<MonitoringBoardViewModel>(); // 상태판·상단 요약 공용 (1초 갱신은 메인 창을 띄울 때 시작)
+        services.AddSingleton<AlarmPanelViewModel>(); // 경보 팝업·알림 (메인 창을 띄울 때 시작)
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<OverviewViewModel>();
         services.AddTransient<HistoryViewModel>();

@@ -1,4 +1,4 @@
-using FireDetectionTemplate.Models.Configuration;
+﻿using FireDetectionTemplate.Models.Configuration;
 using FireDetectionTemplate.Models.Monitoring;
 using FireDetectionTemplate.Models.Reception;
 using FireDetectionTemplate.Services.Communication.Protocols;
@@ -118,6 +118,15 @@ public sealed class MonitoringStateEngine : IMonitoringStateReader
             else
             {
                 newDevices[key] = new DeviceState(coverage, zoneState, timeout, now);
+            }
+        }
+
+        // 두절 중이던 장비가 감시에서 빠지면(배치 변경·채널 끄기·구역 삭제) 두절을 해제로 남긴다 (경보 목록이 계속 두절로 남지 않게).
+        foreach (var (key, old) in _devices)
+        {
+            if (old.Offline && !(newDevices.TryGetValue(key, out var carried) && ReferenceEquals(carried, old)))
+            {
+                events.AddDevice(MonitoringEventChange.Cleared, old.Zone.Config, old.Coverage, $"{DescribeRange(old.Coverage)}, 설정 변경으로 감시 안 함");
             }
         }
 

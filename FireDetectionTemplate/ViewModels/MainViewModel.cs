@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using FireDetectionTemplate.Models;
 using FireDetectionTemplate.Services.Dialogs;
 using FireDetectionTemplate.Services.Navigation;
+using FireDetectionTemplate.ViewModels.Alarms;
 using FireDetectionTemplate.ViewModels.Monitoring;
 using Microsoft.Extensions.Logging;
 
@@ -28,6 +29,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>상단 구역 상태 요약 (어느 화면에서나 표시)</summary>
     public MonitoringBoardViewModel Board { get; }
 
+    /// <summary>화재 경보 팝업·상단 알림 (모든 화면 위)</summary>
+    public AlarmPanelViewModel Alarms { get; }
+
     public string ProductName => Models.AppInfo.ProductName;
 
     [ObservableProperty]
@@ -46,6 +50,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         INavigationService navigation,
         MonitoringBoardViewModel board,
         OverviewViewModel overview,
+        AlarmPanelViewModel alarms,
         IDialogService dialogService,
         IPasswordPromptService passwordPrompt,
         TimeProvider timeProvider,
@@ -54,6 +59,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Navigation = navigation;
         Board = board;
         _overview = overview;
+        Alarms = alarms;
+        alarms.ZoneRequested += OnAlarmZoneRequested;
         _dialogService = dialogService;
         _passwordPrompt = passwordPrompt;
         _timeProvider = timeProvider;
@@ -92,6 +99,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (_selectedPage == AppPage.Overview || await RequestNavigateAsync(AppPage.Overview))
         {
             _overview.OpenZone(zone);
+        }
+    }
+
+    /// <summary>경보 목록의 구역 보기: 상태판으로 가서 그 칸을 선택합니다.</summary>
+    private async void OnAlarmZoneRequested(object? sender, ZoneRequestedEventArgs e)
+    {
+        try
+        {
+            if (_selectedPage == AppPage.Overview || await RequestNavigateAsync(AppPage.Overview))
+            {
+                _overview.ShowCell(e.ZoneId, e.Location);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "경보 구역 보기 실패 (구역 {ZoneId})", e.ZoneId);
         }
     }
 

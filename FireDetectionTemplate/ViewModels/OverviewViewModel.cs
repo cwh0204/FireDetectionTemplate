@@ -72,6 +72,20 @@ public sealed partial class OverviewViewModel : ObservableObject
         DetailZone = zone;
     }
 
+    /// <summary>구역 상세를 열고 칸을 선택합니다 (경보 목록의 "구역 보기").</summary>
+    /// <returns>구역을 찾았으면 true</returns>
+    public bool ShowCell(int zoneId, Models.Reception.DetectorLocation? location)
+    {
+        var zone = Board.Find(zoneId);
+        if (zone == null) return false;
+
+        OpenZone(zone);
+        SelectedIndex = location is { } l && l.Bay >= 1 && l.Bay <= zone.BayCount && l.Level >= 0 && l.Level < zone.LevelCount
+            ? zone.IndexOf(l.Bay, l.Level)
+            : -1;
+        return true;
+    }
+
     [RelayCommand]
     private void ShowBoard()
     {
