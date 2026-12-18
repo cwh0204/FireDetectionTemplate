@@ -1,6 +1,7 @@
 ﻿using FireDetectionTemplate.Models.Configuration;
 using FireDetectionTemplate.Models.Monitoring;
 using FireDetectionTemplate.Models.Reception;
+using FireDetectionTemplate.Models.Storage;
 using FireDetectionTemplate.Services.Communication.Protocols;
 
 namespace FireDetectionTemplate.Services.Monitoring;
@@ -35,6 +36,10 @@ public interface IMonitoringStateReader
 /// 감지기 상태는 구역마다 [연, 단] 배열에 둡니다 (Docs/설계.md 6절, 문자열 키 없음).
 /// 장비 통신이 끊기면 칸의 판정은 그대로 두고 "장비 두절" 표시만 겹칩니다. 화재였던 칸은 화재로 보입니다.
 /// </para>
+/// <para>
+/// 저장(8단계): 칸마다 1분 동안의 최고 온도·가장 나쁜 상태·수신 횟수를 모으고 <see cref="CollectMinute"/>로 꺼내 비웁니다.
+/// 화재·주의 중인 칸의 매 수신값은 <see cref="IAlarmSampleSink"/>로 넘깁니다.
+/// </para>
 /// </remarks>
 public sealed class MonitoringStateEngine : IMonitoringStateReader
 {
@@ -42,15 +47,18 @@ public sealed class MonitoringStateEngine : IMonitoringStateReader
     public const int MinSamplesForDelta = 5;
 
     private readonly IDetectorEvaluator _evaluator;
+    private readonly IAlarmSampleSink? _sampleSink;
     private volatile IReadOnlyDictionary<int, ZoneState> _zones = new Dictionary<int, ZoneState>();
     private volatile IReadOnlyList<ZoneState> _zoneOrder = [];
     private Dictionary<(int ChannelId, string SourceId), DeviceState> _devices = [];
     private ThresholdSettings _thresholds = ThresholdSettings.Default;
     private long _version;
 
-    public MonitoringStateEngine(IDetectorEvaluator evaluator)
+    /// <param name="sampleSink">경보 정밀 기록을 받을 곳 (없으면 남기지 않음)</param>
+    public MonitoringStateEngine(IDetectorEvaluator evaluator, IAlarmSampleSink? sampleSink = null)
     {
         _evaluator = evaluator;
+        _sampleSink = sampleSink;
     }
 
     public ThresholdSettings Thresholds => _thresholds;
@@ -201,11 +209,79 @@ public sealed class MonitoringStateEngine : IMonitoringStateReader
                 cell.HasReading = true;
                 cell.Version = zone.Version = ++_version;
 
+                // 1분 집계
+                cell.MinuteCount++;
+                cell.MinuteWorst = cell.MinuteCount == 1 ? next.Status : StatusSeverity.Worse(cell.MinuteWorst, next.Status);
+                if (reading.Temperature is double t && (cell.MinuteMax is not double max || t > max)) cell.MinuteMax = t;
+
+                // 정밀 기록: 화재·주의 중이거나 막 벗어난 값 (해제 순간의 값도 남김)
+                if (_sampleSink != null && (IsAlarmOrWarning(previous.Status) || IsAlarmOrWarning(next.Status)))
+                {
+                    _sampleSink.Add(new AlarmSample(batch.ReceivedAt, config.Id, location.Bay, location.Level, batch.SourceId,
+                        next.Status, IsAlarmOrWarning(next.Status) ? next.Cause : previous.Cause, reading.Condition, reading.Temperature, average));
+                }
+
                 events.AddTransition(config, batch.SourceId, location, previous, next, reading.Temperature, average, detail: null);
             }
         }
 
         return events.Flush();
+    }
+
+    private static bool IsAlarmOrWarning(DetectorStatus status) => status is DetectorStatus.Alarm or DetectorStatus.Warning;
+
+    // ------------------------------------------------------------------ 1분 측정값
+
+    /// <summary>
+    /// 지난 1분 동안 모은 칸별 측정값과 구역 요약을 꺼내고 집계를 비웁니다. 처리 루프에서만 부릅니다.
+    /// </summary>
+    /// <param name="minute">집계한 1분의 시작 시각</param>
+    public TelemetryMinute CollectMinute(DateTimeOffset minute)
+    {
+        var zoneOrder = _zoneOrder;
+        var detectors = new List<DetectorMinute>();
+        var zones = new List<ZoneMinute>(zoneOrder.Count);
+        Span<int> counts = stackalloc int[6];
+
+        foreach (var zone in zoneOrder)
+        {
+            lock (zone.Gate)
+            {
+                counts.Clear();
+                double sum = 0;
+                int samples = 0;
+                double? zoneMax = null;
+
+                for (int i = 0; i < zone.Cells.Length; i++)
+                {
+                    ref var cell = ref zone.Cells[i];
+                    counts[(int)cell.DisplayStatus]++;
+                    if (cell.AverageSample is double t)
+                    {
+                        sum += t;
+                        samples++;
+                    }
+
+                    if (cell.MinuteCount == 0) continue;
+
+                    var location = zone.LocationOf(i);
+                    detectors.Add(new DetectorMinute(zone.Config.Id, location.Bay, location.Level, cell.MinuteWorst, cell.MinuteMax, cell.MinuteCount));
+                    if (cell.MinuteMax is double m && (zoneMax is not double zm || m > zm)) zoneMax = m;
+
+                    cell.MinuteCount = 0;
+                    cell.MinuteMax = null;
+                    cell.MinuteWorst = DetectorStatus.Unknown;
+                }
+
+                zones.Add(new ZoneMinute(
+                    zone.Config.Id, zone.Config.Name, zone.Cells.Length,
+                    samples > 0 ? sum / samples : null, zoneMax,
+                    counts[(int)DetectorStatus.Normal], counts[(int)DetectorStatus.Warning], counts[(int)DetectorStatus.Alarm],
+                    counts[(int)DetectorStatus.Fault], counts[(int)DetectorStatus.Offline], counts[(int)DetectorStatus.Unknown]));
+            }
+        }
+
+        return new TelemetryMinute(minute, detectors, zones);
     }
 
     // ------------------------------------------------------------------ 장비 통신 두절
@@ -364,6 +440,11 @@ public sealed class MonitoringStateEngine : IMonitoringStateReader
         public bool HasReading;
         public bool DeviceOffline;
         public long Version;
+
+        // 1분 집계 (CollectMinute가 비움)
+        public int MinuteCount;
+        public DetectorStatus MinuteWorst;
+        public double? MinuteMax;
 
         /// <summary>장비가 끊기면 두절로 보이되, 화재는 화재로 남긴다.</summary>
         public readonly DetectorStatus DisplayStatus

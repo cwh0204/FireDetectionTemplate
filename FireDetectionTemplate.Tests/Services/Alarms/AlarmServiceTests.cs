@@ -18,6 +18,7 @@ public class AlarmServiceTests
     private static readonly DateTimeOffset T0 = new(2026, 12, 18, 9, 0, 0, TimeSpan.Zero);
 
     private readonly FakeBuzzer _buzzer = new();
+    private readonly FakeAlarmStore _store = new();
     private readonly FixedTimeProvider _time = new(T0);
     private readonly ListLogger _log = new();
     private readonly AlarmService _alarms;
@@ -29,7 +30,7 @@ public class AlarmServiceTests
             [CrpChannel(name: "CRP 수신")],
             [Zone(1, "1라인", 32, 4, 1, "001", "002"), Zone(2, "2라인", 16, 4, 1, "101")],
             ThresholdSettings.Default);
-        _alarms = new AlarmService(_buzzer, new StaticConfig(config), _time, new Logger<AlarmService>(_log));
+        _alarms = new AlarmService(_buzzer, _store, new StaticConfig(config), _time, new Logger<AlarmService>(_log));
         _alarms.Changed += (_, _) => _changedCount++;
     }
 
@@ -345,6 +346,103 @@ public class AlarmServiceTests
 
         var notice = OnlyNotice();
         Assert.Equal((NoticeKind.DeviceOffline, true), (notice.Kind, notice.IsAcknowledged));
+    }
+
+    // ------------------------------------------------------------------ 저장·복원
+
+    [Fact]
+    public void 확인_안_한_화재_목록이_바뀔_때만_저장으로_넘긴다()
+    {
+        Fire(MonitoringEventChange.Raised, 1);
+        Assert.Single(Assert.Single(_store.SavedLists));
+
+        _alarms.Handle(Event(MonitoringEventCategory.Warning, MonitoringEventChange.Raised, 2, DetectorCause.WarningTemperature, 50.0, locations: At(20, 2)));
+        Assert.Single(_store.SavedLists); // 주의만 바뀌면 넘기지 않음
+
+        _alarms.AcknowledgeAllFires();
+        Assert.Empty(_store.SavedLists[^1]); // 확인하면 빈 목록
+    }
+
+    [Fact]
+    public void 확인과_부저_정지를_사용자_조작으로_기록한다()
+    {
+        Fire(MonitoringEventChange.Raised, 1);
+        _alarms.SilenceBuzzer();
+        _alarms.AcknowledgeFire(OnlyFire().Id);
+        Device(MonitoringEventChange.Raised, 10, "001");
+        _alarms.AcknowledgeAllNotices();
+
+        Assert.Equal(
+            [OperatorActionKind.BuzzerSilenced, OperatorActionKind.FireAcknowledged, OperatorActionKind.NoticeAcknowledged],
+            _store.Actions.Select(a => a.Kind));
+        var fire = _store.Actions[1];
+        Assert.Equal((1, (DetectorLocation?)At(5, 3)), (fire.ZoneId, fire.Location));
+        Assert.Equal("[화재 확인] 1라인, 5연 3단, 발생 중", fire.Message);
+    }
+
+    [Fact]
+    public void 재시작_전_확인_안_한_화재를_복귀_줄로_되살리고_부저를_울린다()
+    {
+        _store.Pending = [new FireAlarmEntry(0, 1, "1라인", At(5, 3), "001", DetectorCause.Smoke, 27.5, T0.AddHours(-1), null, null, 1, null)];
+
+        Assert.Equal(1, _alarms.RestorePendingFires());
+
+        var fire = OnlyFire();
+        Assert.True(fire.IsRestored);
+        Assert.False(fire.IsActive); // 지금 상태는 모르므로 복귀 줄
+        Assert.False(fire.IsAcknowledged);
+        Assert.Equal(T0.AddHours(-1), fire.RaisedAt);
+        Assert.True(_buzzer.IsRinging);
+        Assert.Equal(1, _alarms.Current.FireRaiseCount); // 팝업을 펼침
+    }
+
+    [Fact]
+    public void 되살린_줄은_같은_감지기에서_화재가_다시_들어오면_발생_중으로_돌아간다()
+    {
+        _store.Pending = [new FireAlarmEntry(0, 1, "1라인", At(5, 3), "001", DetectorCause.Smoke, 27.5, T0.AddHours(-1), null, null, 1, null)];
+        _alarms.RestorePendingFires();
+        long id = OnlyFire().Id;
+
+        Fire(MonitoringEventChange.Raised, 1, DetectorCause.HighTemperature, 70.0);
+
+        var fire = OnlyFire();
+        Assert.Equal((id, true, false, 2), (fire.Id, fire.IsActive, fire.IsRestored, fire.Occurrences));
+        Assert.Equal(DetectorCause.Smoke | DetectorCause.HighTemperature, fire.Cause);
+    }
+
+    [Fact]
+    public void 되살린_줄을_확인하면_목록에서_빠지고_부저가_멈춘다()
+    {
+        _store.Pending = [new FireAlarmEntry(0, 1, "1라인", At(5, 3), "001", DetectorCause.Smoke, 27.5, T0.AddHours(-1), null, null, 1, null)];
+        _alarms.RestorePendingFires();
+
+        _alarms.AcknowledgeAllFires();
+
+        Assert.Empty(_alarms.Current.Fires);
+        Assert.False(_buzzer.IsRinging);
+        Assert.Equal("[화재 확인] 1라인, 5연 3단, 프로그램 재시작 전 발생", Assert.Single(_store.Actions).Message);
+    }
+
+    [Fact]
+    public void 저장소를_읽지_못해도_예외_없이_복원_없이_시작한다()
+    {
+        _store.LoadFails = true;
+
+        Assert.Equal(0, _alarms.RestorePendingFires());
+        Assert.Empty(_alarms.Current.Fires);
+        Assert.Contains(_log.Entries, e => e.Level == LogLevel.Error);
+    }
+
+    private sealed class FakeAlarmStore : IAlarmStore
+    {
+        public IReadOnlyList<FireAlarmEntry> Pending { get; set; } = [];
+        public bool LoadFails { get; set; }
+        public List<IReadOnlyList<FireAlarmEntry>> SavedLists { get; } = [];
+        public List<OperatorAction> Actions { get; } = [];
+
+        public IReadOnlyList<FireAlarmEntry> LoadPendingFires() => LoadFails ? throw new IOException("DB 잠김") : Pending;
+        public void SavePendingFires(IReadOnlyList<FireAlarmEntry> pending) => SavedLists.Add(pending);
+        public void RecordOperatorAction(OperatorAction action) => Actions.Add(action);
     }
 
     private sealed class FakeBuzzer : IBuzzer

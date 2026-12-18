@@ -21,4 +21,7 @@ public static class AppPaths
 
     /// <summary>월별 측정값 DB 폴더 (<c>Docs/설계.md</c> 6절)</summary>
     public static string TelemetryDirectory { get; } = Path.Combine(DataDirectory, "telemetry");
+
+    /// <summary>월별 구역 요약 DB 폴더 (측정값보다 오래 보관하므로 따로 둠)</summary>
+    public static string SummaryDirectory { get; } = Path.Combine(DataDirectory, "summary");
 }

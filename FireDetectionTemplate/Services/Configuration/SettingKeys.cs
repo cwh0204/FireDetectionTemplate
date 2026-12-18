@@ -9,6 +9,12 @@ public static class SettingKeys
     public const string WarningTemperature = "threshold.warning_temperature";
     public const string DeltaTemperature = "threshold.delta_temperature";
 
+    // 저장 (없으면 StorageSettings.Default)
+    public const string TelemetryRetentionDays = "storage.telemetry_retention_days";
+    public const string SummaryRetentionDays = "storage.summary_retention_days";
+    public const string SampleRetentionDays = "storage.sample_retention_days";
+    public const string MinFreeSpaceGb = "storage.min_free_space_gb";
+
     /// <summary>설정 화면 비밀번호 SHA-256 해시. 없으면 초기 비밀번호를 사용합니다.</summary>
     public const string SettingsPasswordHash = "security.settings_password_hash";
 }

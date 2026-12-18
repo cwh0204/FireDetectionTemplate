@@ -1,7 +1,8 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using FireDetectionTemplate.Models.Configuration;
 using FireDetectionTemplate.Models.Monitoring;
 using FireDetectionTemplate.Models.Reception;
+using FireDetectionTemplate.Models.Storage;
 using FireDetectionTemplate.Services.Communication.Protocols.Crp;
 using FireDetectionTemplate.Services.Communication.Reception;
 using FireDetectionTemplate.Services.Configuration;
@@ -21,6 +22,7 @@ public sealed class MonitoringStateServiceTests : IAsyncDisposable
 
     private readonly ReceptionQueue _queue = new();
     private readonly RecordingHandler _recorder = new();
+    private readonly RecordingTelemetry _telemetry = new();
     private readonly ListLogger _log = new();
     private FakeConfigService _config = new(Config(offlineSeconds: 60));
     private MonitoringStateService? _service;
@@ -39,6 +41,7 @@ public sealed class MonitoringStateServiceTests : IAsyncDisposable
             _queue,
             new MonitoringStateEngine(evaluator ?? new DetectorEvaluator()),
             handlers.Length > 0 ? handlers : [_recorder],
+            _telemetry,
             TimeProvider.System,
             new Logger<MonitoringStateService>(_log));
         await _service.StartAsync(CancellationToken.None);
@@ -55,6 +58,9 @@ public sealed class MonitoringStateServiceTests : IAsyncDisposable
     }
 
     private static ReceivedBatch Batch(params (int Bay, int Level, ReportedCondition Condition, double? Temperature)[] overrides)
+        => BatchAt(DateTimeOffset.UtcNow, overrides);
+
+    private static ReceivedBatch BatchAt(DateTimeOffset now, params (int Bay, int Level, ReportedCondition Condition, double? Temperature)[] overrides)
     {
         var readings = new List<DetectorReading>();
         for (int bay = 1; bay <= 16; bay++)
@@ -66,7 +72,6 @@ public sealed class MonitoringStateServiceTests : IAsyncDisposable
                     o.Bay == 0 ? 25.0 : o.Temperature, null, null, o.Bay == 0 ? ReportedCondition.Normal : o.Condition));
             }
         }
-        var now = DateTimeOffset.UtcNow;
         return new ReceivedBatch(1, "001", 1, now, readings, null, new RawFrame(1, "test", now, []));
     }
 
@@ -141,6 +146,42 @@ public sealed class MonitoringStateServiceTests : IAsyncDisposable
         Assert.Same(stop, await Task.WhenAny(stop, Task.Delay(WaitLimit)));
         await stop;
         Assert.DoesNotContain(_log.At(LogLevel.Critical), _ => true);
+    }
+
+    [Fact]
+    public async Task 분이_바뀐_값이_들어오면_지난_1분_측정값을_저장으로_넘긴다()
+    {
+        await StartAsync();
+        var now = DateTimeOffset.UtcNow;
+        await _queue.EnqueueAsync(BatchAt(now, (3, 1, ReportedCondition.Normal, 40.0)), CancellationToken.None);
+        await _queue.EnqueueAsync(BatchAt(now.AddSeconds(1), (3, 1, ReportedCondition.Normal, 30.0)), CancellationToken.None);
+        await _queue.EnqueueAsync(BatchAt(now.AddMinutes(2)), CancellationToken.None);
+
+        var minute = await _telemetry.WaitForAsync(m => m.Detectors.Count > 0);
+        Assert.Equal(32, minute.Detectors.Count);
+        var cell = minute.Detectors.Single(d => d.Bay == 3 && d.Level == 1);
+        Assert.Equal(40.0, cell.MaxTemperature); // 1분 안의 최고값 (마지막 값 30이 아님)
+        Assert.Equal(DetectorStatus.Normal, cell.WorstStatus);
+        Assert.Equal("1라인", Assert.Single(minute.Zones).ZoneName);
+    }
+
+    private sealed class RecordingTelemetry : ITelemetrySink
+    {
+        private readonly ConcurrentQueue<TelemetryMinute> _minutes = new();
+
+        public void Enqueue(TelemetryMinute minute) => _minutes.Enqueue(minute);
+
+        public async Task<TelemetryMinute> WaitForAsync(Func<TelemetryMinute, bool> predicate)
+        {
+            var limit = DateTime.UtcNow + WaitLimit;
+            while (true)
+            {
+                var found = _minutes.FirstOrDefault(predicate);
+                if (found != null) return found;
+                if (DateTime.UtcNow > limit) throw new TimeoutException("1분 측정값이 오지 않았습니다");
+                await Task.Delay(10);
+            }
+        }
     }
 
     private sealed class RecordingHandler : IMonitoringEventHandler

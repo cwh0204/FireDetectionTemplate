@@ -160,12 +160,25 @@ public sealed class MonitoringConfigRepository
         return connection.ExecuteScalar<string?>("SELECT value FROM app_settings WHERE key = $key", new { key });
     }
 
-    public void SetSetting(string key, string value)
+    public void SetSetting(string key, string value) => SetSettings([new(key, value)]);
+
+    /// <summary>여러 키를 한 트랜잭션으로 씁니다.</summary>
+    public void SetSettings(IReadOnlyList<KeyValuePair<string, string>> values)
     {
         using var connection = _connectionFactory.OpenConnection();
         using var transaction = connection.BeginTransaction();
-        UpsertSetting(connection, transaction, key, value);
+        foreach (var (key, value) in values)
+        {
+            UpsertSetting(connection, transaction, key, value);
+        }
         transaction.Commit();
+    }
+
+    /// <summary>키 전체 (없는 키는 빠짐)</summary>
+    public IReadOnlyDictionary<string, string> GetSettings()
+    {
+        using var connection = _connectionFactory.OpenConnection();
+        return LoadSettings(connection);
     }
 
     private static void UpsertSetting(DbConnection connection, DbTransaction transaction, string key, string value)

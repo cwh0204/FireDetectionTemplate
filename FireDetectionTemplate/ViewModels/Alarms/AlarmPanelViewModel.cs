@@ -223,6 +223,7 @@ public sealed partial class AlarmPanelViewModel : ObservableObject, IDisposable
         var state = !e.IsActive ? FireRowState.Cleared : e.IsAcknowledged ? FireRowState.AcknowledgedActive : FireRowState.Active;
         string stateText = state switch
         {
+            FireRowState.Cleared when e.IsRestored => "재시작 전 발생 · 확인 필요",
             FireRowState.Cleared => e.ClearDetail is { Length: > 0 } detail
                 ? $"해제 {Time(e.ClearedAt!.Value)} ({detail})"
                 : $"복귀됨 {Time(e.ClearedAt!.Value)}",
@@ -235,7 +236,7 @@ public sealed partial class AlarmPanelViewModel : ObservableObject, IDisposable
             e.Id,
             e.ZoneId,
             e.Location,
-            Time(e.RaisedAt),
+            e.IsRestored ? e.RaisedAt.ToLocalTime().ToString("MM-dd HH:mm:ss") : Time(e.RaisedAt), // 되살린 줄은 다른 날일 수 있음
             $"{e.ZoneName}, {e.Location.Bay}연 {e.Location.Level}단",
             MonitoringEventLogger.CauseText(e.Cause),
             e.Temperature is double t ? $"{t:0.0}℃" : "-",

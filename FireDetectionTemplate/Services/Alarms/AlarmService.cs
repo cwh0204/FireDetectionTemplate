@@ -40,6 +40,8 @@ public interface IAlarmService
 /// <item>화재: 감지기마다 한 줄. 확인 전에 정상으로 돌아오면 "복귀됨"으로 남고, 확인하고 복귀된 줄은 빠집니다.</item>
 /// <item>부저: 확인하지 않은 화재가 있으면 울립니다. "부저 정지"는 다음 새 화재 전까지 소리만 끕니다.</item>
 /// <item>알림: 장비 통신 두절은 채널별 한 줄(알림음 1회), 고장·감지기 두절은 장비별 한 줄, 주의는 감지기마다 한 줄.</item>
+/// <item>저장: 확인 안 한 화재 목록이 바뀔 때마다 <see cref="IAlarmStore"/>에 넘기고, 시작할 때 <see cref="RestorePendingFires"/>로 되살립니다.
+///       확인·부저 정지는 사용자 조작 기록으로 남깁니다.</item>
 /// </list>
 /// </remarks>
 public sealed class AlarmService : IAlarmService, IMonitoringEventHandler, IDisposable
@@ -49,7 +51,11 @@ public sealed class AlarmService : IAlarmService, IMonitoringEventHandler, IDisp
 
     private const int MaxDetailItems = 5;
 
+    /// <summary>되살린 화재 줄의 해제 사유 (지금 상태는 다음 수신에서 다시 판정됨)</summary>
+    public const string RestoredDetail = "프로그램 재시작 전 발생";
+
     private readonly IBuzzer _buzzer;
+    private readonly IAlarmStore _store;
     private readonly IMonitoringConfigService _config;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<AlarmService> _logger;
@@ -63,10 +69,12 @@ public sealed class AlarmService : IAlarmService, IMonitoringEventHandler, IDisp
     private bool _buzzerOn;
     private long? _lastChimeTimestamp;
     private AlarmSnapshot _current;
+    private IReadOnlyList<FireAlarmEntry> _savedPending = [];
 
-    public AlarmService(IBuzzer buzzer, IMonitoringConfigService config, TimeProvider timeProvider, ILogger<AlarmService> logger)
+    public AlarmService(IBuzzer buzzer, IAlarmStore store, IMonitoringConfigService config, TimeProvider timeProvider, ILogger<AlarmService> logger)
     {
         _buzzer = buzzer;
+        _store = store;
         _config = config;
         _timeProvider = timeProvider;
         _logger = logger;
@@ -76,6 +84,52 @@ public sealed class AlarmService : IAlarmService, IMonitoringEventHandler, IDisp
     public AlarmSnapshot Current => Volatile.Read(ref _current);
 
     public event EventHandler? Changed;
+
+    // ------------------------------------------------------------------ 재시작 후 복원
+
+    /// <summary>
+    /// 재시작 전에 확인하지 않은 화재를 되살립니다. 지금 상태는 모르므로 "재시작 전 발생" 복귀 줄로 두고 부저를 울립니다.
+    /// 같은 감지기에서 화재가 다시 들어오면 그 줄이 발생 중으로 돌아갑니다. 감시 시작 전에 한 번 부릅니다.
+    /// </summary>
+    /// <returns>되살린 줄 수</returns>
+    public int RestorePendingFires()
+    {
+        IReadOnlyList<FireAlarmEntry> saved;
+        try
+        {
+            saved = _store.LoadPendingFires();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "재시작 전 확인 안 한 화재 목록을 읽지 못했습니다 (복원 없이 감시 시작)");
+            return 0;
+        }
+
+        if (saved.Count == 0) return 0;
+
+        var now = _timeProvider.GetUtcNow();
+        lock (_gate)
+        {
+            foreach (var entry in saved)
+            {
+                if (_fires.ContainsKey(entry.Location)) continue;
+                _fires[entry.Location] = entry with
+                {
+                    Id = ++_nextId,
+                    ClearedAt = entry.ClearedAt ?? now,
+                    ClearDetail = RestoredDetail,
+                    AcknowledgedAt = null,
+                    IsRestored = true,
+                };
+            }
+            _fireRaiseCount++; // 팝업을 펼친다
+        }
+
+        _logger.LogWarning("재시작 전에 확인하지 않은 화재 {Count}건을 되살렸습니다 ({List})", saved.Count,
+            string.Join(", ", saved.Take(MaxDetailItems).Select(f => $"{f.ZoneName} {LocationText(f.Location)}")));
+        Publish(chime: false);
+        return saved.Count;
+    }
 
     // ------------------------------------------------------------------ 이벤트 받기
 
@@ -117,7 +171,7 @@ public sealed class AlarmService : IAlarmService, IMonitoringEventHandler, IDisp
                     _silenced = false;
                     _fires[location] = entry is { IsAcknowledged: false }
                         // 확인 전에 복귀했다가 다시 발생: 같은 줄을 다시 발생 중으로
-                        ? entry with { ClearedAt = null, ClearDetail = null, Cause = entry.Cause | e.Cause, Temperature = e.Temperature, Occurrences = entry.Occurrences + 1 }
+                        ? entry with { ClearedAt = null, ClearDetail = null, Cause = entry.Cause | e.Cause, Temperature = e.Temperature, Occurrences = entry.Occurrences + 1, IsRestored = false }
                         : new FireAlarmEntry(++_nextId, e.ZoneId, e.ZoneName, location, e.SourceId, e.Cause, e.Temperature, e.Time, null, null, 1, null);
                     break;
 
@@ -258,8 +312,24 @@ public sealed class AlarmService : IAlarmService, IMonitoringEventHandler, IDisp
         if (entry.IsActive) _fires[entry.Location] = entry with { AcknowledgedAt = now };
         else _fires.Remove(entry.Location);
 
-        _logger.LogInformation("[화재 확인] {Zone}, {Location}, {State}",
-            entry.ZoneName, LocationText(entry.Location), entry.IsActive ? "발생 중" : $"복귀됨 {entry.ClearedAt!.Value.ToLocalTime():HH:mm:ss}");
+        string state = entry.IsActive ? "발생 중"
+            : entry.IsRestored ? RestoredDetail
+            : $"복귀됨 {entry.ClearedAt!.Value.ToLocalTime():HH:mm:ss}";
+        _logger.LogInformation("[화재 확인] {Zone}, {Location}, {State}", entry.ZoneName, LocationText(entry.Location), state);
+        Record(OperatorActionKind.FireAcknowledged, entry.ZoneId, entry.ZoneName, entry.Location,
+            $"[화재 확인] {entry.ZoneName}, {LocationText(entry.Location)}, {state}");
+    }
+
+    private void Record(OperatorActionKind kind, int? zoneId, string? zoneName, DetectorLocation? location, string message)
+    {
+        try
+        {
+            _store.RecordOperatorAction(new OperatorAction(_timeProvider.GetUtcNow(), kind, zoneId, zoneName, location, message));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "사용자 조작 기록 실패 ({Message})", message);
+        }
     }
 
     public void SilenceBuzzer()
@@ -268,6 +338,7 @@ public sealed class AlarmService : IAlarmService, IMonitoringEventHandler, IDisp
         {
             if (_silenced || !_fires.Values.Any(f => !f.IsAcknowledged)) return;
             _silenced = true;
+            Record(OperatorActionKind.BuzzerSilenced, null, null, null, "[부저 정지] 확인하지 않은 화재가 남은 채 소리만 끔");
         }
         _logger.LogInformation("[부저 정지] 확인하지 않은 화재가 남아 있어 새 화재가 나면 다시 울립니다");
         Publish(chime: false);
@@ -299,7 +370,10 @@ public sealed class AlarmService : IAlarmService, IMonitoringEventHandler, IDisp
     private void AcknowledgeNoticeCore(NoticeKey key, NoticeState state)
     {
         state.Acknowledged = true;
-        _logger.LogInformation("[알림 확인] {Title}", state.ToEntry().Title);
+        var entry = state.ToEntry();
+        _logger.LogInformation("[알림 확인] {Title}", entry.Title);
+        Record(OperatorActionKind.NoticeAcknowledged, entry.ZoneId, state.ZoneName, entry.Kind == NoticeKind.Warning ? entry.Location : null,
+            $"[알림 확인] {entry.Title}");
         AfterChange(key, state);
     }
 
@@ -311,6 +385,22 @@ public sealed class AlarmService : IAlarmService, IMonitoringEventHandler, IDisp
         bool ringing;
         lock (_gate)
         {
+            // 확인 안 한 화재 목록이 바뀌었을 때만 저장으로 넘긴다 (주의·두절 알림만 바뀐 경우는 넘기지 않음).
+            // 저장소는 큐에 넣기만 하므로 잠금 안에서 넘겨 순서가 뒤바뀌지 않게 한다.
+            var pending = _fires.Values.Where(f => !f.IsAcknowledged).OrderBy(f => f.Id).ToList();
+            if (!pending.SequenceEqual(_savedPending))
+            {
+                _savedPending = pending;
+                try
+                {
+                    _store.SavePendingFires(pending);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "확인 안 한 화재 목록 저장 요청 실패 (경보 상태는 유지됨)");
+                }
+            }
+
             bool shouldRing = !_silenced && _fires.Values.Any(f => !f.IsAcknowledged);
             if (shouldRing != _buzzerOn)
             {

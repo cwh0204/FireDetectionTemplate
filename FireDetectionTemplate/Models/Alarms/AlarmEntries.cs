@@ -30,7 +30,34 @@ public sealed record FireAlarmEntry(
     public bool IsActive => ClearedAt == null;
 
     public bool IsAcknowledged => AcknowledgedAt != null;
+
+    /// <summary>
+    /// 프로그램 재시작 전에 발생해 확인하지 않은 채 남아 있던 줄 (DB에서 되살림). 지금 상태는 아직 모르므로 복귀된 줄로 두고,
+    /// 같은 감지기에서 화재가 다시 들어오면 발생 중으로 돌아갑니다.
+    /// </summary>
+    public bool IsRestored { get; init; }
 }
+
+/// <summary>사용자가 경보에 한 조작</summary>
+public enum OperatorActionKind
+{
+    FireAcknowledged,
+    NoticeAcknowledged,
+    BuzzerSilenced,
+}
+
+/// <summary>
+/// 경보에 대한 사용자 조작 기록입니다 (이벤트 저장으로 넘김).
+/// </summary>
+/// <param name="Location">화재 확인이면 그 감지기</param>
+/// <param name="Message">사람이 읽는 한 줄 (예: "[화재 확인] 1라인, 3연 1단, 발생 중")</param>
+public sealed record OperatorAction(
+    DateTimeOffset Time,
+    OperatorActionKind Kind,
+    int? ZoneId,
+    string? ZoneName,
+    DetectorLocation? Location,
+    string Message);
 
 /// <summary>화재 외 이상 알림의 종류</summary>
 public enum NoticeKind

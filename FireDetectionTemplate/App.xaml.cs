@@ -78,6 +78,10 @@ public partial class App : Application
             Log.Information("DB 준비 완료 ({DatabasePath}, 스키마 v{SchemaVersion})", AppPaths.AppDatabasePath, schemaVersion);
 
             _host.Services.GetRequiredService<IMonitoringConfigService>().Load();
+            _host.Services.GetRequiredService<IStorageSettingsService>().Load();
+
+            // 재시작 전에 확인하지 않은 화재를 감시 시작 전에 되살린다 (부저가 다시 울림)
+            _host.Services.GetRequiredService<AlarmService>().RestorePendingFires();
 
             await _host.StartAsync();
 
@@ -199,6 +203,26 @@ public partial class App : Application
         services.AddSingleton<IMonitoringConfigService, MonitoringConfigService>();
         services.AddSingleton<ISettingsPasswordService, SettingsPasswordService>();
 
+        // 저장 (이벤트·경보 정밀 기록은 app.duckdb, 1분 측정값은 월별 파일).
+        // 처리 루프보다 먼저 등록해, 종료할 때 처리 루프가 멈춘 뒤 남은 것을 쓰고 멈추게 한다 (호스트는 등록 역순으로 멈춤).
+        services.AddSingleton<IStorageSettingsService, StorageSettingsService>();
+        services.AddSingleton<IDiskSpace, DriveDiskSpace>();
+        services.AddSingleton<IStorageUsageReader, StorageUsageReader>();
+        services.AddSingleton<EventRepository>();
+        services.AddSingleton<EventRecorder>();
+        services.AddSingleton<IAlarmStore>(sp => sp.GetRequiredService<EventRecorder>());
+        services.AddSingleton<IAlarmSampleSink>(sp => sp.GetRequiredService<EventRecorder>());
+        services.AddHostedService(sp => sp.GetRequiredService<EventRecorder>());
+        services.AddSingleton(sp => new TelemetryFileStore(
+            AppPaths.TelemetryDirectory, AppPaths.SummaryDirectory,
+            sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<TelemetryFileStore>>()));
+        services.AddSingleton(sp => new TelemetryMaintenance(
+            AppPaths.TelemetryDirectory, AppPaths.SummaryDirectory, sp.GetRequiredService<IDiskSpace>(),
+            sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<TelemetryMaintenance>>()));
+        services.AddSingleton<TelemetryRecorder>();
+        services.AddSingleton<ITelemetrySink>(sp => sp.GetRequiredService<TelemetryRecorder>());
+        services.AddHostedService(sp => sp.GetRequiredService<TelemetryRecorder>());
+
         // 통신 수신 (프로토콜·전송 방식은 구현체를 추가 등록해 늘린다)
         services.AddSingleton<IProtocolHandler, CrpProtocolHandler>();
         services.AddSingleton<IChannelTransportFactory, ChannelTransportFactory>();
@@ -218,6 +242,7 @@ public partial class App : Application
         services.AddSingleton<AlarmService>();
         services.AddSingleton<IAlarmService>(sp => sp.GetRequiredService<AlarmService>());
         services.AddSingleton<IMonitoringEventHandler>(sp => sp.GetRequiredService<AlarmService>());
+        services.AddSingleton<IMonitoringEventHandler>(sp => sp.GetRequiredService<EventRecorder>()); // 이벤트 저장
 
         // 화면 전환·다이얼로그
         services.AddSingleton<INavigationService, NavigationService>();

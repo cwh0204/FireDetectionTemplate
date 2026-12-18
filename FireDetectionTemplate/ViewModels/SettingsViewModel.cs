@@ -4,22 +4,25 @@ using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FireDetectionTemplate.Models.Configuration;
+using FireDetectionTemplate.Models.Storage;
 using FireDetectionTemplate.Services;
 using FireDetectionTemplate.Services.Configuration;
 using FireDetectionTemplate.Services.Dialogs;
 using FireDetectionTemplate.Services.Navigation;
 using FireDetectionTemplate.Services.Security;
+using FireDetectionTemplate.Services.Storage;
 using FireDetectionTemplate.ViewModels.Settings;
 using Microsoft.Extensions.Logging;
 
 namespace FireDetectionTemplate.ViewModels;
 
 /// <summary>
-/// 시스템 설정 화면입니다 (구역·통신 채널·임계치·시스템 정보).
+/// 시스템 설정 화면입니다 (구역·통신 채널·임계치·저장·시스템 정보).
 /// </summary>
 /// <remarks>
 /// 들어올 때마다 현재 설정을 새로 읽도록 Transient로 등록합니다. 편집 내용은 [저장]을 눌러야 반영되며,
 /// 저장하지 않고 나가려 하면 확인을 받습니다 (<see cref="INavigationGuard"/>).
+/// 감시 설정(구역·채널·임계치)과 저장 설정은 따로 저장하며, 바뀐 쪽만 씁니다 (저장 설정만 바꾸면 채널을 다시 연결하지 않음).
 /// </remarks>
 public sealed partial class SettingsViewModel : ObservableObject, INavigationGuard
 {
@@ -30,10 +33,14 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
     private readonly IMonitoringConfigService _configService;
     private readonly IDialogService _dialogService;
     private readonly ISettingsPasswordService _passwordService;
+    private readonly IStorageSettingsService _storageSettings;
+    private readonly IStorageUsageReader _storageUsage;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<SettingsViewModel> _logger;
 
     private bool _isLoading;
+    private bool _configEdited;
+    private bool _storageEdited;
     private int _nextTemporaryChannelId = -1;
 
     public ObservableCollection<ChannelEditorViewModel> Channels { get; } = [];
@@ -59,6 +66,31 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
 
     [ObservableProperty]
     private string _deltaTemperatureText = string.Empty;
+
+    // 저장
+    [ObservableProperty]
+    private string _telemetryRetentionText = string.Empty;
+
+    [ObservableProperty]
+    private string _summaryRetentionText = string.Empty;
+
+    [ObservableProperty]
+    private string _sampleRetentionText = string.Empty;
+
+    [ObservableProperty]
+    private string _minFreeSpaceText = string.Empty;
+
+    [ObservableProperty]
+    private string _dataSizeText = "-";
+
+    [ObservableProperty]
+    private string _freeSpaceText = "-";
+
+    [ObservableProperty]
+    private string _oldestTelemetryText = "-";
+
+    [ObservableProperty]
+    private string _oldestSummaryText = "-";
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(RevertCommand))]
@@ -91,12 +123,16 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
         IMonitoringConfigService configService,
         IDialogService dialogService,
         ISettingsPasswordService passwordService,
+        IStorageSettingsService storageSettings,
+        IStorageUsageReader storageUsage,
         TimeProvider timeProvider,
         ILogger<SettingsViewModel> logger)
     {
         _configService = configService;
         _dialogService = dialogService;
         _passwordService = passwordService;
+        _storageSettings = storageSettings;
+        _storageUsage = storageUsage;
         _timeProvider = timeProvider;
         _logger = logger;
 
@@ -113,7 +149,7 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
             OnEditorChanged();
         };
 
-        LoadFrom(_configService.Current);
+        LoadFrom(_configService.Current, _storageSettings.Current);
     }
 
     public bool HasErrors => Errors.Count > 0;
@@ -135,7 +171,7 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
 
     // ---------------------------------------------------------------- 불러오기 / 변경 추적
 
-    private void LoadFrom(MonitoringConfig config)
+    private void LoadFrom(MonitoringConfig config, StorageSettings storage)
     {
         _isLoading = true;
         try
@@ -165,6 +201,11 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
             WarningTemperatureText = NumberText.Format(config.Thresholds.WarningTemperature);
             DeltaTemperatureText = NumberText.Format(config.Thresholds.DeltaTemperature);
 
+            TelemetryRetentionText = NumberText.Format(storage.TelemetryRetentionDays);
+            SummaryRetentionText = NumberText.Format(storage.SummaryRetentionDays);
+            SampleRetentionText = NumberText.Format(storage.SampleRetentionDays);
+            MinFreeSpaceText = NumberText.Format(storage.MinFreeSpaceGb);
+
             SelectedZone = Zones.FirstOrDefault();
             SelectedChannel = Channels.FirstOrDefault();
         }
@@ -174,6 +215,8 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
         }
 
         HasChanges = false;
+        _configEdited = false;
+        _storageEdited = false;
         Revalidate();
     }
 
@@ -199,10 +242,29 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
     partial void OnWarningTemperatureTextChanged(string value) => OnEditorChanged();
     partial void OnDeltaTemperatureTextChanged(string value) => OnEditorChanged();
 
+    partial void OnTelemetryRetentionTextChanged(string value) => OnStorageChanged();
+    partial void OnSummaryRetentionTextChanged(string value) => OnStorageChanged();
+    partial void OnSampleRetentionTextChanged(string value) => OnStorageChanged();
+    partial void OnMinFreeSpaceTextChanged(string value) => OnStorageChanged();
+
     private void OnEditorChanged()
     {
         if (_isLoading) return;
 
+        _configEdited = true;
+        MarkChanged();
+    }
+
+    private void OnStorageChanged()
+    {
+        if (_isLoading) return;
+
+        _storageEdited = true;
+        MarkChanged();
+    }
+
+    private void MarkChanged()
+    {
         HasChanges = true;
         StatusMessage = string.Empty;
         Revalidate();
@@ -211,9 +273,10 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
     private void Revalidate()
     {
         BuildConfig(out var errors);
+        BuildStorage(out var storageErrors);
 
         Errors.Clear();
-        foreach (var error in errors)
+        foreach (var error in errors.Concat(storageErrors))
         {
             Errors.Add(error);
         }
@@ -243,6 +306,52 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
         errors = inputErrors.Count > 0 ? inputErrors : MonitoringConfigValidator.Validate(config);
         return config;
     }
+
+    private StorageSettings BuildStorage(out IReadOnlyList<ConfigValidationError> errors)
+    {
+        var inputErrors = new List<ConfigValidationError>();
+        const string section = StorageSettingsValidator.Section;
+        var storage = new StorageSettings(
+            NumberText.ParseInt(TelemetryRetentionText, section, "측정값 보관", inputErrors),
+            NumberText.ParseInt(SummaryRetentionText, section, "구역 요약 보관", inputErrors),
+            NumberText.ParseInt(SampleRetentionText, section, "경보 정밀 기록 보관", inputErrors),
+            NumberText.ParseInt(MinFreeSpaceText, section, "최소 여유 공간", inputErrors));
+
+        errors = inputErrors.Count > 0 ? inputErrors : StorageSettingsValidator.Validate(storage);
+        return storage;
+    }
+
+    // ---------------------------------------------------------------- 저장 사용량
+
+    partial void OnSelectedSectionChanged(SettingsSection value)
+    {
+        if (value == SettingsSection.Storage) RefreshStorageUsageCommand.Execute(null);
+    }
+
+    [RelayCommand]
+    private async Task RefreshStorageUsageAsync()
+    {
+        try
+        {
+            var usage = await Task.Run(_storageUsage.Read);
+            DataSizeText = Size(usage.DataBytes);
+            FreeSpaceText = usage.FreeBytes is long free ? Size(free) : "알 수 없음";
+            OldestTelemetryText = usage.OldestTelemetryMonth ?? "없음";
+            OldestSummaryText = usage.OldestSummaryMonth ?? "없음";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "저장 사용량을 읽지 못했습니다");
+            DataSizeText = FreeSpaceText = OldestTelemetryText = OldestSummaryText = "읽기 실패";
+        }
+    }
+
+    private static string Size(long bytes) => bytes switch
+    {
+        >= 1L << 30 => $"{bytes / (double)(1L << 30):N1} GB",
+        >= 1L << 20 => $"{bytes / (double)(1L << 20):N1} MB",
+        _ => $"{bytes / 1024d:N0} KB",
+    };
 
     // ---------------------------------------------------------------- 구역
 
@@ -378,19 +487,33 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
     private async Task SaveAsync()
     {
         var config = BuildConfig(out var errors);
-        if (errors.Count > 0) return;
+        var storage = BuildStorage(out var storageErrors);
+        if (errors.Count > 0 || storageErrors.Count > 0) return;
+
+        var current = _storageSettings.Current;
+        bool shortened = storage.TelemetryRetentionDays < current.TelemetryRetentionDays
+            || storage.SummaryRetentionDays < current.SummaryRetentionDays
+            || storage.SampleRetentionDays < current.SampleRetentionDays;
+
+        var message = new List<string> { "저장하면 바로 적용됩니다." };
+        if (_configEdited) message.Add("바뀐 채널은 다시 연결되며, 그동안 수신이 잠시 끊깁니다.");
+        if (_storageEdited && shortened) message.Add("보관 기간을 줄이면 기간이 지난 기록이 1분 안에 삭제되며 되돌릴 수 없습니다.");
 
         bool confirmed = await _dialogService.ShowConfirmAsync(
             "설정 저장",
-            "저장하면 바로 적용됩니다.\n바뀐 채널은 다시 연결되며, 그동안 수신이 잠시 끊깁니다.",
-            confirmText: "저장");
+            string.Join("\n", message),
+            confirmText: "저장",
+            isDanger: _storageEdited && shortened);
         if (!confirmed) return;
 
         IsSaving = true;
         try
         {
-            var saved = await _configService.SaveAsync(config);
-            LoadFrom(saved);
+            // 감시 설정을 먼저 저장한다 (저장 설정 저장이 실패해도 감시 설정은 반영되도록)
+            var saved = _configEdited ? await _configService.SaveAsync(config) : _configService.Current;
+            if (_storageEdited) await _storageSettings.SaveAsync(storage);
+
+            LoadFrom(saved, _storageSettings.Current);
             StatusMessage = $"저장했습니다 ({_timeProvider.GetLocalNow():HH:mm:ss})";
         }
         catch (ConfigValidationException ex)
@@ -420,7 +543,7 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
             isDanger: true);
         if (!confirmed) return;
 
-        LoadFrom(_configService.Current);
+        LoadFrom(_configService.Current, _storageSettings.Current);
     }
 
     private bool CanRevert() => HasChanges && !IsSaving;

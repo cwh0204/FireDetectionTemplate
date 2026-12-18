@@ -79,6 +79,10 @@
                                  GroupName="SettingsSection"
                                  IsChecked="{Binding SelectedSection, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static settings:SettingsSection.Thresholds}}"
                                  Style="{StaticResource SideNavItemStyle}" />
+                    <RadioButton Content="저장"
+                                 GroupName="SettingsSection"
+                                 IsChecked="{Binding SelectedSection, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static settings:SettingsSection.Storage}}"
+                                 Style="{StaticResource SideNavItemStyle}" />
                     <RadioButton Content="시스템 정보"
                                  GroupName="SettingsSection"
                                  IsChecked="{Binding SelectedSection, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static settings:SettingsSection.System}}"
@@ -489,6 +493,92 @@
                 </Grid>
             </StackPanel>
         </Border>
+
+        <!-- ============================== 저장 ============================== -->
+        <StackPanel Grid.Row="0"
+                    Grid.Column="2"
+                    Visibility="{Binding SelectedSection, Converter={StaticResource EnumToVis}, ConverterParameter={x:Static settings:SettingsSection.Storage}}">
+            <Border Margin="0,0,0,16" Style="{StaticResource CardBorderStyle}">
+                <StackPanel MaxWidth="820" HorizontalAlignment="Left">
+                    <TextBlock Margin="0,0,0,4"
+                               Style="{StaticResource CardTitleStyle}"
+                               Text="보관 기간" />
+                    <TextBlock Margin="0,0,0,22"
+                               Style="{StaticResource FormHintStyle}"
+                               Text="이벤트(경보 발생·해제·확인, 이상징후, 통신 두절·복구)는 자동으로 지우지 않습니다. 측정값·구역 요약은 달 단위 파일로 지웁니다."
+                               TextWrapping="Wrap" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="200" />
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="40" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Grid.Row="0" Grid.Column="0" Margin="0,10,0,0" Style="{StaticResource FormLabelStyle}" Text="측정값 보관" />
+                        <TextBox Grid.Row="0" Grid.Column="1" Style="{StaticResource FieldTextBox}" Text="{Binding TelemetryRetentionText, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="0" Grid.Column="2" Margin="8,10,0,0" Foreground="{StaticResource TextSecondaryBrush}" Text="일" />
+                        <TextBlock Grid.Row="0" Grid.Column="3" Margin="0,10,0,0" Style="{StaticResource FormHintStyle}" Text="감지기별 1분 단위 최고 온도·상태 (7일 이상)" />
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" Margin="0,10,0,0" Style="{StaticResource FormLabelStyle}" Text="구역 요약 보관" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource FieldTextBox}" Text="{Binding SummaryRetentionText, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="1" Grid.Column="2" Margin="8,10,0,0" Foreground="{StaticResource TextSecondaryBrush}" Text="일" />
+                        <TextBlock Grid.Row="1" Grid.Column="3" Margin="0,10,0,0" Style="{StaticResource FormHintStyle}" Text="구역별 1분 단위 평균·최고 온도, 상태별 감지기 수 (30일 이상)" />
+
+                        <TextBlock Grid.Row="2" Grid.Column="0" Margin="0,10,0,0" Style="{StaticResource FormLabelStyle}" Text="경보 정밀 기록 보관" />
+                        <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource FieldTextBox}" Text="{Binding SampleRetentionText, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="2" Grid.Column="2" Margin="8,10,0,0" Foreground="{StaticResource TextSecondaryBrush}" Text="일" />
+                        <TextBlock Grid.Row="2" Grid.Column="3" Margin="0,10,0,0" Style="{StaticResource FormHintStyle}" Text="화재·주의 중인 감지기의 매 수신값 (30일 이상)" />
+
+                        <TextBlock Grid.Row="3" Grid.Column="0" Margin="0,10,0,0" Style="{StaticResource FormLabelStyle}" Text="최소 여유 공간" />
+                        <TextBox Grid.Row="3" Grid.Column="1" Style="{StaticResource FieldTextBox}" Text="{Binding MinFreeSpaceText, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="3" Grid.Column="2" Margin="8,10,0,0" Foreground="{StaticResource TextSecondaryBrush}" Text="GB" />
+                        <TextBlock Grid.Row="3" Grid.Column="3" Margin="0,10,0,0" Style="{StaticResource FormHintStyle}" Text="디스크가 이보다 적게 남으면 가장 오래된 측정값 달부터 지웁니다" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorderStyle}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,16">
+                        <Button Command="{Binding RefreshStorageUsageCommand}"
+                                Content="새로 고침"
+                                DockPanel.Dock="Right"
+                                Style="{StaticResource SecondaryButtonStyle}" />
+                        <TextBlock VerticalAlignment="Center"
+                                   Style="{StaticResource CardTitleStyle}"
+                                   Text="사용량" />
+                    </DockPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="200" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="30" />
+                            <RowDefinition Height="30" />
+                            <RowDefinition Height="30" />
+                            <RowDefinition Height="30" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Style="{StaticResource FormLabelStyle}" Text="데이터 폴더 크기" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Foreground="{StaticResource TextPrimaryBrush}" Text="{Binding DataSizeText}" />
+                        <TextBlock Grid.Row="1" Style="{StaticResource FormLabelStyle}" Text="디스크 남은 공간" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Foreground="{StaticResource TextPrimaryBrush}" Text="{Binding FreeSpaceText}" />
+                        <TextBlock Grid.Row="2" Style="{StaticResource FormLabelStyle}" Text="가장 오래된 측정값" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Foreground="{StaticResource TextPrimaryBrush}" Text="{Binding OldestTelemetryText}" />
+                        <TextBlock Grid.Row="3" Style="{StaticResource FormLabelStyle}" Text="가장 오래된 구역 요약" />
+                        <TextBlock Grid.Row="3" Grid.Column="1" Foreground="{StaticResource TextPrimaryBrush}" Text="{Binding OldestSummaryText}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </StackPanel>
 
         <!-- ============================== 시스템 정보 ============================== -->
         <StackPanel Grid.Row="0"

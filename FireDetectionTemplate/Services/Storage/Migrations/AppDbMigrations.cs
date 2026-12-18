@@ -12,7 +12,63 @@ public static class AppDbMigrations
     public static IReadOnlyList<DbMigration> All { get; } =
     [
         new(1, "감시 설정 (채널·구역·보드·전체 설정)", V1MonitoringConfig),
+        new(2, "이벤트·경보 정밀 기록·확인 안 한 화재", V2EventsAndAlarms),
     ];
+
+    /// <remarks>
+    /// - 시각은 현지 시각 TIMESTAMP로 저장한다 (조회 화면이 현지 시각으로 찾고, 월별 측정값 파일도 현지 달 기준).
+    /// - 선택값(종류·변화·원인·상태)은 enum 이름 문자열로 저장한다.
+    /// - 이벤트는 자동으로 지우지 않는다. 경보 정밀 기록은 보관 기간(설정)이 지나면 지운다.
+    /// - 쓰기가 몰리는 표라 기본 키·인덱스를 두지 않는다 (DuckDB는 시각 범위 조회에 블록별 최소·최대값을 씀).
+    /// </remarks>
+    private const string V2EventsAndAlarms = """
+        CREATE SEQUENCE event_id_seq START 1;
+
+        CREATE TABLE events (
+            id             BIGINT NOT NULL DEFAULT nextval('event_id_seq'),
+            occurred_at    TIMESTAMP NOT NULL,
+            category       VARCHAR NOT NULL,
+            change_kind    VARCHAR NOT NULL,
+            zone_id        INTEGER,
+            zone_name      VARCHAR,
+            source_id      VARCHAR,
+            bay            INTEGER,
+            level          INTEGER,
+            location_count INTEGER NOT NULL,
+            locations      VARCHAR,
+            cause          VARCHAR,
+            temperature    DOUBLE,
+            zone_average   DOUBLE,
+            detail         VARCHAR,
+            message        VARCHAR NOT NULL
+        );
+
+        CREATE TABLE alarm_samples (
+            sampled_at         TIMESTAMP NOT NULL,
+            zone_id            INTEGER NOT NULL,
+            bay                INTEGER NOT NULL,
+            level              INTEGER NOT NULL,
+            source_id          VARCHAR,
+            status             VARCHAR NOT NULL,
+            cause              VARCHAR NOT NULL,
+            reported_condition VARCHAR NOT NULL,
+            temperature        DOUBLE,
+            zone_average       DOUBLE
+        );
+
+        CREATE TABLE pending_fire_alarms (
+            zone_id     INTEGER NOT NULL,
+            zone_name   VARCHAR NOT NULL,
+            bay         INTEGER NOT NULL,
+            level       INTEGER NOT NULL,
+            source_id   VARCHAR,
+            cause       VARCHAR NOT NULL,
+            temperature DOUBLE,
+            raised_at   TIMESTAMP NOT NULL,
+            cleared_at  TIMESTAMP,
+            occurrences INTEGER NOT NULL
+        );
+        """;
 
     /// <remarks>
     /// - 선택값(전송 방식·프로토콜·감지기 종류)은 enum 이름 문자열로 저장한다.

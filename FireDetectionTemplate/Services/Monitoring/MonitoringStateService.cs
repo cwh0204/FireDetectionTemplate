@@ -16,6 +16,7 @@ namespace FireDetectionTemplate.Services.Monitoring;
 /// <item>상태(<see cref="MonitoringStateEngine"/>)는 이 루프 하나에서만 바꿉니다. 설정 변경도 루프 안에서 반영합니다.</item>
 /// <item>프레임 하나·처리기 하나의 예외는 잡아 로그를 남기고 계속합니다 (AGENTS.md 3절 경보 누락 방지).</item>
 /// <item>1분마다 수신·상태 요약을 남깁니다.</item>
+/// <item>분이 바뀌면 지난 1분의 측정값을 엔진에서 꺼내 <see cref="ITelemetrySink"/>로 넘깁니다 (수신 시각 기준).</item>
 /// </list>
 /// </remarks>
 public sealed class MonitoringStateService : BackgroundService
@@ -31,10 +32,12 @@ public sealed class MonitoringStateService : BackgroundService
     private readonly IReceptionQueue _queue;
     private readonly MonitoringStateEngine _engine;
     private readonly IReadOnlyList<IMonitoringEventHandler> _handlers;
+    private readonly ITelemetrySink _telemetry;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<MonitoringStateService> _logger;
 
     private volatile bool _configChanged;
+    private DateTimeOffset _currentMinute;
     private int _frames;
     private int _readings;
     private readonly HashSet<(int ChannelId, string SourceId)> _sources = [];
@@ -45,6 +48,7 @@ public sealed class MonitoringStateService : BackgroundService
         IReceptionQueue queue,
         MonitoringStateEngine engine,
         IEnumerable<IMonitoringEventHandler> handlers,
+        ITelemetrySink telemetry,
         TimeProvider timeProvider,
         ILogger<MonitoringStateService> logger)
     {
@@ -53,6 +57,7 @@ public sealed class MonitoringStateService : BackgroundService
         _queue = queue;
         _engine = engine;
         _handlers = [.. handlers];
+        _telemetry = telemetry;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -67,6 +72,7 @@ public sealed class MonitoringStateService : BackgroundService
         try
         {
             ApplyConfig();
+            _currentMinute = FloorToMinute(_timeProvider.GetUtcNow());
 
             long lastCheck = _timeProvider.GetTimestamp();
             long summaryStart = lastCheck;
@@ -91,6 +97,7 @@ public sealed class MonitoringStateService : BackgroundService
                 {
                     lastCheck = _timeProvider.GetTimestamp();
                     CheckDevices();
+                    RollMinute(_timeProvider.GetUtcNow());
 
                     if (_timeProvider.GetElapsedTime(summaryStart) >= SummaryInterval)
                     {
@@ -163,6 +170,7 @@ public sealed class MonitoringStateService : BackgroundService
 
         try
         {
+            RollMinute(batch.ReceivedAt); // 새 분의 값이면 지난 1분을 먼저 넘긴다
             Publish(_engine.Process(batch));
         }
         catch (Exception ex)
@@ -182,6 +190,27 @@ public sealed class MonitoringStateService : BackgroundService
             _logger.LogError(ex, "통신 두절 확인 중 오류");
         }
     }
+
+    /// <summary><paramref name="time"/>이 지금 모으는 1분보다 뒤면 모은 측정값을 저장으로 넘기고 새 1분을 시작한다.</summary>
+    private void RollMinute(DateTimeOffset time)
+    {
+        var minute = FloorToMinute(time);
+        if (minute <= _currentMinute) return;
+
+        var finished = _currentMinute;
+        _currentMinute = minute;
+        try
+        {
+            _telemetry.Enqueue(_engine.CollectMinute(finished));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "1분 측정값 넘기기 실패 ({Minute:HH:mm}). 이 1분은 저장되지 않습니다", finished.ToLocalTime());
+        }
+    }
+
+    public static DateTimeOffset FloorToMinute(DateTimeOffset time)
+        => new(time.UtcTicks - time.UtcTicks % TimeSpan.TicksPerMinute, TimeSpan.Zero);
 
     private void Publish(IReadOnlyList<MonitoringEvent> events)
     {
