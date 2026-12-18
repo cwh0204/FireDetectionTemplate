@@ -1,6 +1,7 @@
 <Solution>
-  <Project Path="FireDetectionTemplate.Tests/FireDetectionTemplate.Tests.csproj" />
+  <!-- 첫 번째 프로젝트가 Visual Studio 기본 시작 프로젝트가 된다 (F5로 앱 실행) -->
   <Project Path="FireDetectionTemplate/FireDetectionTemplate.csproj" />
+  <Project Path="FireDetectionTemplate.Tests/FireDetectionTemplate.Tests.csproj" />
   <Folder Name="/Tools/">
     <Project Path="Tools/CrpSimulator/CrpSimulator.csproj" />
   </Folder>

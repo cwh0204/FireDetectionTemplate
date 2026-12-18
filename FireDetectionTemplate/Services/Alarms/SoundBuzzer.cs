@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace FireDetectionTemplate.Services.Alarms;
 
 /// <summary>
-/// PC 스피커로 화재 부저(1100Hz / 820Hz 2톤, 1초 주기)를 반복 재생합니다. 소리는 메모리에서 만들어 외부 파일이 필요 없습니다.
+/// PC 스피커로 화재 부저(재난문자 경보 패턴, <see cref="CreateBuzzerWav"/>)를 반복 재생합니다. 소리는 메모리에서 만들어 외부 파일이 필요 없습니다.
 /// </summary>
 public sealed class SoundBuzzer : IBuzzer, IDisposable
 {
@@ -88,13 +88,22 @@ public sealed class SoundBuzzer : IBuzzer, IDisposable
 
     public void Dispose() => Stop();
 
-    /// <summary>1초 길이: 0~0.35초 1100Hz, 0.35~0.7초 820Hz, 나머지 무음. 16bit 모노 PCM WAV.</summary>
+    /// <summary>한 번 울리는 길이 (반복 재생). 경보 10.5초 + 다음 반복 전 쉼 0.5초.</summary>
+    public static readonly TimeSpan PatternLength = TimeSpan.FromSeconds(11);
+
+    /// <summary>
+    /// 재난문자 경보 패턴: 853Hz + 960Hz 두 음을 동시에, 2초 - 쉼 0.5 - 1초 - 쉼 0.5 - 1초를 0.5초 쉬고 한 번 더 (10.5초).
+    /// 미국 무선 긴급경보(WEA, 47 CFR 10.520) 주의 신호와 같은 구성입니다. 16bit 모노 PCM WAV.
+    /// </summary>
     public static byte[] CreateBuzzerWav()
     {
         const int sampleRate = 22050;
         const short bitsPerSample = 16;
         const short channels = 1;
-        int samples = sampleRate;
+        const double fadeSeconds = 0.004; // 소리 시작·끝의 딸깍 소리 방지
+        ReadOnlySpan<double> tones = [0, 2.0, 2.5, 3.5, 4.0, 5.0, 5.5, 7.5, 8.0, 9.0, 9.5, 10.5]; // [시작, 끝] 초
+
+        int samples = (int)(sampleRate * PatternLength.TotalSeconds);
         int dataSize = samples * channels * bitsPerSample / 8;
 
         using var ms = new MemoryStream(44 + dataSize);
@@ -116,9 +125,19 @@ public sealed class SoundBuzzer : IBuzzer, IDisposable
         for (int i = 0; i < samples; i++)
         {
             double t = (double)i / sampleRate;
-            double frequency = t < 0.35 ? 1100 : t < 0.70 ? 820 : 0;
-            short sample = frequency > 0 ? (short)(Math.Sin(2 * Math.PI * frequency * t) * 24000) : (short)0;
-            writer.Write(sample);
+            double envelope = 0;
+            for (int k = 0; k < tones.Length; k += 2)
+            {
+                if (t >= tones[k] && t < tones[k + 1])
+                {
+                    envelope = Math.Min(1, Math.Min((t - tones[k]) / fadeSeconds, (tones[k + 1] - t) / fadeSeconds));
+                    break;
+                }
+            }
+
+            // 두 음의 합은 최대 2이므로 절반으로 맞춘 뒤 거의 최대 음량(32000)으로
+            double value = (Math.Sin(2 * Math.PI * 853 * t) + Math.Sin(2 * Math.PI * 960 * t)) / 2;
+            writer.Write((short)(value * envelope * 32000));
         }
 
         writer.Flush();
