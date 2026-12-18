@@ -7,7 +7,7 @@
 - **MVVM**: `CommunityToolkit.Mvvm` (`ObservableObject`, `[ObservableProperty]`, `[RelayCommand]` 소스 제너레이터 사용)
 - **DI / 수명 주기**: `Microsoft.Extensions.Hosting` (`App.xaml.cs`에 서비스·ViewModel·View 등록, 백그라운드 작업은 `IHostedService`/`BackgroundService`)
 - **XAML Behaviors**: `Microsoft.Xaml.Behaviors.Wpf` (코드비하인드 최소화, `*.xaml.cs`에 비즈니스 로직 작성 금지)
-- **Database**: `DuckDB.NET.Data.Full` + `Dapper` (설정·이벤트 로그·경보 이력·측정값을 DuckDB 하나에 저장, 별도 DB 추가 금지)
+- **Database**: `DuckDB.NET.Data.Full` + `Dapper` (DuckDB 외 다른 DB 엔진 추가 금지. 파일 구성과 보관 기간은 `Docs/설계.md` 6절을 따름)
 - **로그**: `Serilog` (`Serilog.Extensions.Hosting` + `Serilog.Sinks.File`, 날짜별 롤링 파일). `Debug.WriteLine`이나 직접 만든 로그 파일 기록으로 대체하지 않음
 - **통신**: UDP/TCP는 `System.Net.Sockets`, 시리얼(RS-232/485)은 `System.IO.Ports`
 - **테스트**: `FireDetectionTemplate.Tests` (xUnit)
