@@ -1,14 +1,257 @@
-﻿using System.Configuration;
-using System.Data;
+﻿using System.IO;
+using System.Reflection;
 using System.Windows;
+using System.Windows.Threading;
+using FireDetectionTemplate.Models;
+using FireDetectionTemplate.Services;
+using FireDetectionTemplate.Services.Diagnostics;
+using FireDetectionTemplate.Services.Dialogs;
+using FireDetectionTemplate.Services.Navigation;
+using FireDetectionTemplate.Services.Storage;
+using FireDetectionTemplate.Services.Storage.Migrations;
+using FireDetectionTemplate.ViewModels;
+using FireDetectionTemplate.ViewModels.Dialogs;
+using FireDetectionTemplate.Views;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Serilog;
+using Serilog.Events;
 
-namespace FireDetectionTemplate
+namespace FireDetectionTemplate;
+
+/// <summary>
+/// 시작·종료 순서, DI 등록, 전역 예외 기록을 담당합니다.
+/// </summary>
+/// <remarks>
+/// 시작 순서: 로그 → 중복 실행 검사 → 직전 비정상 종료 확인 → DB 스키마 → 호스트(백그라운드 서비스) → 메인 창.
+/// </remarks>
+public partial class App : Application
 {
-    /// <summary>
-    /// Interaction logic for App.xaml
-    /// </summary>
-    public partial class App : Application
+    private Mutex? _singleInstanceMutex;
+    private IHost? _host;
+    private AppLifecycleMonitor? _lifecycleMonitor;
+    private string _exitReason = "알 수 없음";
+
+    protected override async void OnStartup(StartupEventArgs e)
     {
+        base.OnStartup(e);
+
+        Log.Logger = CreateLogger();
+        RegisterGlobalExceptionHandlers();
+        Log.Information("프로세스 시작 (PID {ProcessId}, 버전 {Version}, 실행 폴더 {BaseDirectory})",
+            Environment.ProcessId, GetAppVersion(), AppPaths.BaseDirectory);
+
+        if (!TryAcquireSingleInstance())
+        {
+            _exitReason = "중복 실행";
+            Log.Warning("이미 실행 중인 프로그램이 있어 이 프로세스를 종료합니다 (실행 중인 프로그램은 영향 없음)");
+            MessageBox.Show($"{AppInfo.ProductName}이(가) 이미 실행 중입니다.", "알림", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Shutdown();
+            return;
+        }
+
+        try
+        {
+            _lifecycleMonitor = new AppLifecycleMonitor(AppPaths.DataDirectory, TimeProvider.System);
+            RunSession? previous = _lifecycleMonitor.Start(Environment.ProcessId);
+            if (previous != null)
+            {
+                Log.Warning("직전 실행이 정상 종료되지 않았습니다 (PID {ProcessId}, 시작 {StartedAt:yyyy-MM-dd HH:mm:ss}). 강제 종료, 전원 차단, 크래시 가능성이 있습니다",
+                    previous.ProcessId, previous.StartedAt);
+            }
+
+            _host = CreateHost();
+
+            int schemaVersion = _host.Services.GetRequiredService<IDatabaseInitializer>().Initialize();
+            Log.Information("DB 준비 완료 ({DatabasePath}, 스키마 v{SchemaVersion})", AppPaths.AppDatabasePath, schemaVersion);
+
+            await _host.StartAsync();
+
+            var mainWindow = _host.Services.GetRequiredService<MainWindow>();
+            mainWindow.DataContext = _host.Services.GetRequiredService<MainViewModel>();
+            mainWindow.Closed += (_, _) =>
+            {
+                if (_exitReason == "알 수 없음") _exitReason = "사용자 종료";
+            };
+
+            MainWindow = mainWindow;
+            mainWindow.Show();
+            Log.Information("메인 창 표시");
+        }
+        catch (Exception ex)
+        {
+            _exitReason = $"시작 실패: {ex.GetType().Name}";
+            Log.Fatal(ex, "시작 중 오류가 발생해 프로그램을 종료합니다");
+            MessageBox.Show(
+                $"프로그램을 시작하지 못했습니다.\n\n{ex.Message}\n\n자세한 내용은 Logs 폴더의 로그 파일을 확인하세요.",
+                "시작 오류",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            Shutdown(1);
+        }
     }
 
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        _exitReason = e.ReasonSessionEnding == ReasonSessionEnding.Logoff ? "Windows 로그오프" : "Windows 종료 또는 재시작";
+        Log.Information("{ExitReason} 감지", _exitReason);
+
+        // Windows 종료 중에는 확인 창을 띄우지 않고 바로 닫히게 한다 (종료를 막지 않음).
+        _host?.Services.GetService<MainViewModel>()?.AllowClose();
+
+        base.OnSessionEnding(e);
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (_host != null)
+        {
+            try
+            {
+                // AGENTS.md 4절의 UI 스레드 대기 금지에 대한 예외: 프로세스가 끝나기 전에 백그라운드 서비스(수신·저장)를
+                // 정리해야 하므로 종료 시점에 한해 기다린다. Task.Run으로 감싸 UI 스레드로 돌아오려는 continuation과 교착되지 않게 한다.
+                if (!Task.Run(() => _host.StopAsync(TimeSpan.FromSeconds(5))).Wait(TimeSpan.FromSeconds(6)))
+                {
+                    Log.Warning("백그라운드 서비스 정리가 시간 안에 끝나지 않았습니다");
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "백그라운드 서비스 정리 중 오류");
+            }
+            finally
+            {
+                _host.Dispose();
+                _host = null;
+            }
+        }
+
+        try
+        {
+            _lifecycleMonitor?.CompleteExit();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "실행 표식 정리 실패 (다음 시작 때 비정상 종료로 기록될 수 있음)");
+        }
+
+        Log.Information("프로그램 종료 (종료 코드 {ExitCode}, 사유: {ExitReason})", e.ApplicationExitCode, _exitReason);
+        Log.CloseAndFlush();
+
+        if (_singleInstanceMutex != null)
+        {
+            _singleInstanceMutex.ReleaseMutex();
+            _singleInstanceMutex.Dispose();
+            _singleInstanceMutex = null;
+        }
+
+        base.OnExit(e);
+    }
+
+    private static IHost CreateHost()
+    {
+        // 작업 폴더가 아니라 실행 파일 폴더를 기준으로 설정 파일 등을 찾는다.
+        var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
+        {
+            ContentRootPath = AppPaths.BaseDirectory,
+        });
+
+        builder.Services.AddSerilog();
+
+        ConfigureServices(builder.Services);
+
+        return builder.Build();
+    }
+
+    private static void ConfigureServices(IServiceCollection services)
+    {
+        // 공통
+        services.AddSingleton(TimeProvider.System);
+
+        // DB
+        services.AddSingleton(_ => new DuckDbConnectionFactory(AppPaths.AppDatabasePath));
+        services.AddSingleton<IDbConnectionFactory>(sp => sp.GetRequiredService<DuckDbConnectionFactory>());
+        services.AddSingleton<IDatabaseInitializer>(sp => new DatabaseInitializer(
+            sp.GetRequiredService<IDbConnectionFactory>(),
+            AppDbMigrations.All,
+            sp.GetRequiredService<ILogger<DatabaseInitializer>>(),
+            sp.GetRequiredService<TimeProvider>()));
+
+        // 화면 전환·다이얼로그
+        services.AddSingleton<INavigationService, NavigationService>();
+        services.AddSingleton<IDialogService, DialogService>();
+
+        // ViewModels (상태를 유지하는 화면은 Singleton, 들어갈 때마다 새로 읽는 화면은 Transient)
+        services.AddSingleton<MainViewModel>();
+        services.AddSingleton<OverviewViewModel>();
+        services.AddTransient<HistoryViewModel>();
+        services.AddTransient<SettingsViewModel>();
+
+        // Views
+        services.AddSingleton<MainWindow>();
+    }
+
+    private static Serilog.ILogger CreateLogger()
+    {
+        return new LoggerConfiguration()
+#if DEBUG
+            .MinimumLevel.Debug()
+#else
+            .MinimumLevel.Information()
+#endif
+            .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
+            .Enrich.FromLogContext()
+            .Enrich.WithProperty("SourceContext", nameof(App)) // ILogger<T>로 남긴 로그는 자기 출처가 우선한다
+            .WriteTo.File(
+                Path.Combine(AppPaths.LogDirectory, "app-.log"),
+                rollingInterval: RollingInterval.Day,
+                retainedFileCountLimit: 90,
+                fileSizeLimitBytes: 100 * 1024 * 1024,
+                rollOnFileSizeLimit: true,
+                outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff} [{Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}")
+            .CreateLogger();
+    }
+
+    private bool TryAcquireSingleInstance()
+    {
+        var mutex = new Mutex(initiallyOwned: true, AppInfo.SingleInstanceMutexName, out bool createdNew);
+        if (!createdNew)
+        {
+            mutex.Dispose();
+            return false;
+        }
+
+        _singleInstanceMutex = mutex;
+        return true;
+    }
+
+    private void RegisterGlobalExceptionHandlers()
+    {
+        // UI 스레드 예외: 관제를 멈추지 않도록 처리된 것으로 표시하고 기록만 한다.
+        // (확인 창을 띄우면 같은 오류가 반복될 때 창이 계속 쌓인다)
+        DispatcherUnhandledException += (_, e) =>
+        {
+            Log.Error(e.Exception, "UI 스레드에서 처리되지 않은 예외");
+            e.Handled = true;
+        };
+
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            Log.Fatal(e.ExceptionObject as Exception, "처리되지 않은 예외 (프로세스 종료 여부: {IsTerminating})", e.IsTerminating);
+            if (e.IsTerminating)
+            {
+                Log.CloseAndFlush();
+            }
+        };
+
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            Log.Error(e.Exception, "관찰되지 않은 Task 예외");
+            e.SetObserved();
+        };
+    }
+
+    private static string GetAppVersion()
+        => Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "알 수 없음";
 }

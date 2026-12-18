@@ -64,7 +64,7 @@
 - 폴더 구조와 네임스페이스를 일치시킵니다.
   - `Models/`: 순수 데이터·설정 모델 (UI/서비스 참조 금지)
   - `Services/`: 통신·프로토콜·판정·상태 관리·DB·내비게이션·다이얼로그 구현 (영역별 하위 폴더 사용)
-  - `ViewModels/`: `~ViewModel.cs` (화면 상태 및 커맨드, `Views` 직접 참조 금지)
+  - `ViewModels/`: `~ViewModel.cs` (화면 상태 및 커맨드, `Views` 직접 참조 금지). ViewModel을 만들어 띄우는 서비스(예: `DialogService`)는 인터페이스만 `Services/`에, 구현은 `ViewModels/` 하위에 둠
   - `Views/`: `~View.xaml(.cs)` (UI 전용, 재사용 컨트롤은 `Views/Controls/`)
   - `Helpers/`, `Converters/`, `Resources/`: 첨부 속성, 값 변환기, 공용 XAML/이미지 전용
 - 새 화면(`View` + `ViewModel`) 추가 시 DI 등록과 View ↔ ViewModel 매핑을 함께 처리합니다.
