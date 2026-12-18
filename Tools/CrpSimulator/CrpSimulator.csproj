@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    가짜 CRP 보드 시뮬레이터 (개발·시험용 콘솔 도구).
+    앱 프로젝트를 참조해 설정 모델·설정 저장 코드·CRP 보드 규칙을 그대로 쓴다 (형식과 검증 규칙이 앱과 어긋나지 않게).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\FireDetectionTemplate\FireDetectionTemplate.csproj" />
+  </ItemGroup>
+
+</Project>

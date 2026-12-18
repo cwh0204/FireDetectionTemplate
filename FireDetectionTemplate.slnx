@@ -1,4 +1,7 @@
 <Solution>
   <Project Path="FireDetectionTemplate.Tests/FireDetectionTemplate.Tests.csproj" />
   <Project Path="FireDetectionTemplate/FireDetectionTemplate.csproj" />
+  <Folder Name="/Tools/">
+    <Project Path="Tools/CrpSimulator/CrpSimulator.csproj" />
+  </Folder>
 </Solution>

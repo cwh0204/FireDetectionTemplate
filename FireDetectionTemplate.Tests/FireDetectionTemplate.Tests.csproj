@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\FireDetectionTemplate\FireDetectionTemplate.csproj" />
+    <ProjectReference Include="..\Tools\CrpSimulator\CrpSimulator.csproj" />
   </ItemGroup>
 
 </Project>
