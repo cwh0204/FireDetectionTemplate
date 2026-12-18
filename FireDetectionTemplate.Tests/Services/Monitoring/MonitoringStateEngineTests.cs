@@ -57,6 +57,31 @@ public class MonitoringStateEngineTests
     }
 
     [Fact]
+    public void 요약의_평균과_최고_온도는_믿을_수_있는_칸만_센다()
+    {
+        Apply(Config());
+        _engine.Process(Batch("001", 1, (2, 0, ReportedCondition.Normal, 40.0), (3, 0, ReportedCondition.Fault, null)));
+
+        var summary = Summary();
+        Assert.Equal(40.0, summary.MaxTemperature);
+        Assert.Equal((62 * 25.0 + 40.0) / 63, summary.AverageTemperature!.Value, 6);
+    }
+
+    [Fact]
+    public void 격자_버전은_크기가_바뀔_때만_바뀐다()
+    {
+        Apply(Config());
+        long first = Summary().LayoutVersion;
+
+        Apply(Config(name: "이름만 바꿈"));
+        Assert.Equal(first, Summary().LayoutVersion);
+        Assert.Equal("이름만 바꿈", Summary().ZoneName);
+
+        Apply(Config(bays: 20));
+        Assert.True(Summary().LayoutVersion > first);
+    }
+
+    [Fact]
     public void 정상_값을_받으면_이벤트_없이_정상이_된다()
     {
         Apply(Config());

@@ -18,6 +18,7 @@ using FireDetectionTemplate.Services.Storage;
 using FireDetectionTemplate.Services.Storage.Migrations;
 using FireDetectionTemplate.ViewModels;
 using FireDetectionTemplate.ViewModels.Dialogs;
+using FireDetectionTemplate.ViewModels.Monitoring;
 using FireDetectionTemplate.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -84,6 +85,7 @@ public partial class App : Application
                 if (_exitReason == "알 수 없음") _exitReason = "사용자 종료";
             };
 
+            _host.Services.GetRequiredService<MonitoringBoardViewModel>().Start(); // 감시 화면 1초 갱신 (UI 스레드)
             MainWindow = mainWindow;
             mainWindow.Show();
             Log.Information("메인 창 표시");
@@ -211,6 +213,7 @@ public partial class App : Application
         services.AddSingleton<IPasswordPromptService, PasswordPromptService>();
 
         // ViewModels (상태를 유지하는 화면은 Singleton, 들어갈 때마다 새로 읽는 화면은 Transient)
+        services.AddSingleton<MonitoringBoardViewModel>(); // 상태판·상단 요약 공용 (1초 갱신은 메인 창을 띄울 때 시작)
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<OverviewViewModel>();
         services.AddTransient<HistoryViewModel>();

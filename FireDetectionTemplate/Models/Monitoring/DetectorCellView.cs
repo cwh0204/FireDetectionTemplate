@@ -1,3 +1,5 @@
+using FireDetectionTemplate.Models.Configuration;
+
 namespace FireDetectionTemplate.Models.Monitoring;
 
 /// <summary>
@@ -20,17 +22,28 @@ public readonly record struct DetectorCellView(
     DateTimeOffset? LastReceivedAt,
     bool DeviceOffline);
 
-/// <summary>구역 하나의 상태별 감지기 수 (상단 요약 표시용)</summary>
+/// <summary>구역 하나의 상태별 감지기 수 (상단 요약·상태판 표시용)</summary>
+/// <param name="Zone">판정에 쓰는 구역 설정 (화면이 격자 크기를 맞추는 기준)</param>
+/// <param name="LayoutVersion">
+/// 구역 격자를 새로 만든 버전. 크기·배치 변경으로 바뀌면 화면은 격자를 다시 만들고 전체를 다시 읽어야 합니다.
+/// </param>
+/// <param name="AverageTemperature">온도를 믿을 수 있는 칸의 평균 (장비 두절·고장 칸 제외)</param>
+/// <param name="MaxTemperature">평균과 같은 칸 중 가장 높은 온도</param>
 public sealed record ZoneStatusSummary(
-    int ZoneId,
-    string ZoneName,
+    ZoneConfig Zone,
+    long LayoutVersion,
     int Unknown,
     int Normal,
     int Warning,
     int Alarm,
     int Fault,
     int Offline,
-    double? AverageTemperature)
+    double? AverageTemperature,
+    double? MaxTemperature)
 {
+    public int ZoneId => Zone.Id;
+
+    public string ZoneName => Zone.Name;
+
     public int Total => Unknown + Normal + Warning + Alarm + Fault + Offline;
 }

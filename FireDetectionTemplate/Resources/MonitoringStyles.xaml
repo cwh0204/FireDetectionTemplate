@@ -1,0 +1,230 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:monitoring="clr-namespace:FireDetectionTemplate.Models.Monitoring"
+                    xmlns:vmm="clr-namespace:FireDetectionTemplate.ViewModels.Monitoring">
+
+    <!--
+        감시 화면 공용 스타일 (상태판·구역 상세·상단 요약).
+        감지기 상태 색은 Colors.xaml의 Detector*Brush를 쓴다.
+    -->
+
+    <!-- 상태 수 배지 (예: "화재 3") -->
+    <DataTemplate x:Key="StatusBadgeTemplate" DataType="{x:Type vmm:StatusBadge}">
+        <Border x:Name="badge"
+                Margin="0,0,6,0"
+                Padding="8,2"
+                Background="{StaticResource SubtleSurfaceBrush}"
+                BorderBrush="{StaticResource BorderSubtleBrush}"
+                BorderThickness="1"
+                CornerRadius="6">
+            <TextBlock x:Name="text"
+                       FontSize="12.5"
+                       FontWeight="Bold"
+                       Foreground="{StaticResource TextSecondaryBrush}"
+                       Text="{Binding Text}" />
+        </Border>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Status}" Value="{x:Static monitoring:DetectorStatus.Normal}">
+                <Setter TargetName="badge" Property="Background" Value="{StaticResource SuccessBgBrush}" />
+                <Setter TargetName="badge" Property="BorderBrush" Value="{StaticResource SuccessBgBrush}" />
+                <Setter TargetName="text" Property="Foreground" Value="{StaticResource SuccessFgBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="{x:Static monitoring:DetectorStatus.Alarm}">
+                <Setter TargetName="badge" Property="Background" Value="{StaticResource DetectorAlarmBrush}" />
+                <Setter TargetName="badge" Property="BorderBrush" Value="{StaticResource DetectorAlarmBrush}" />
+                <Setter TargetName="text" Property="Foreground" Value="White" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="{x:Static monitoring:DetectorStatus.Warning}">
+                <Setter TargetName="badge" Property="Background" Value="{StaticResource WarningBgBrush}" />
+                <Setter TargetName="badge" Property="BorderBrush" Value="{StaticResource DetectorWarningBrush}" />
+                <Setter TargetName="text" Property="Foreground" Value="{StaticResource WarningFgBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="{x:Static monitoring:DetectorStatus.Fault}">
+                <Setter TargetName="badge" Property="BorderBrush" Value="{StaticResource DetectorFaultBrush}" />
+                <Setter TargetName="text" Property="Foreground" Value="{StaticResource DetectorFaultBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="{x:Static monitoring:DetectorStatus.Offline}">
+                <Setter TargetName="badge" Property="BorderBrush" Value="{StaticResource DetectorOfflineBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="{x:Static monitoring:DetectorStatus.Unknown}">
+                <Setter TargetName="text" Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <!-- 배지 목록 (가로) -->
+    <Style x:Key="StatusBadgeListStyle" TargetType="ItemsControl">
+        <Setter Property="ItemTemplate" Value="{StaticResource StatusBadgeTemplate}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 구역의 가장 급한 상태 점 (DataContext = ZoneMonitorViewModel) -->
+    <Style x:Key="HeadlineDotStyle" TargetType="Ellipse">
+        <Setter Property="Width" Value="9" />
+        <Setter Property="Height" Value="9" />
+        <Setter Property="Fill" Value="{StaticResource DetectorNormalBrush}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding HeadlineStatus}" Value="{x:Static monitoring:DetectorStatus.Alarm}">
+                <Setter Property="Fill" Value="{StaticResource DetectorAlarmBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding HeadlineStatus}" Value="{x:Static monitoring:DetectorStatus.Warning}">
+                <Setter Property="Fill" Value="{StaticResource DetectorWarningBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding HeadlineStatus}" Value="{x:Static monitoring:DetectorStatus.Fault}">
+                <Setter Property="Fill" Value="{StaticResource DetectorFaultBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding HeadlineStatus}" Value="{x:Static monitoring:DetectorStatus.Offline}">
+                <Setter Property="Fill" Value="{StaticResource DetectorOfflineBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding HeadlineStatus}" Value="{x:Static monitoring:DetectorStatus.Unknown}">
+                <Setter Property="Fill" Value="{StaticResource BorderDefaultBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 상단 헤더의 구역 칩 (DataContext = ZoneMonitorViewModel) -->
+    <Style x:Key="ZoneChipButtonStyle" TargetType="Button">
+        <Setter Property="Margin" Value="0,0,8,0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="chip"
+                            Height="34"
+                            Padding="10,0,4,0"
+                            Background="{StaticResource SubtleSurfaceBrush}"
+                            BorderBrush="{StaticResource BorderSubtleBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                        <ContentPresenter VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="chip" Property="BorderBrush" Value="#94A3B8" />
+                        </Trigger>
+                        <DataTrigger Binding="{Binding HeadlineStatus}" Value="{x:Static monitoring:DetectorStatus.Alarm}">
+                            <Setter TargetName="chip" Property="Background" Value="{StaticResource DangerBgBrush}" />
+                            <Setter TargetName="chip" Property="BorderBrush" Value="{StaticResource DetectorAlarmBrush}" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 상태판의 구역 카드 (DataContext = ZoneMonitorViewModel) -->
+    <Style x:Key="ZoneCardButtonStyle" TargetType="Button">
+        <Setter Property="Margin" Value="0,0,16,16" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="card"
+                            Padding="18,16"
+                            Background="{StaticResource SurfaceBrush}"
+                            BorderBrush="{StaticResource BorderSubtleBrush}"
+                            BorderThickness="1"
+                            CornerRadius="14"
+                            Effect="{StaticResource SoftCardShadow}">
+                        <ContentPresenter />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="card" Property="BorderBrush" Value="#94A3B8" />
+                        </Trigger>
+                        <DataTrigger Binding="{Binding HeadlineStatus}" Value="{x:Static monitoring:DetectorStatus.Warning}">
+                            <Setter TargetName="card" Property="BorderBrush" Value="{StaticResource DetectorWarningBrush}" />
+                            <Setter TargetName="card" Property="BorderThickness" Value="2" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding HeadlineStatus}" Value="{x:Static monitoring:DetectorStatus.Alarm}">
+                            <Setter TargetName="card" Property="Background" Value="{StaticResource DangerBgBrush}" />
+                            <Setter TargetName="card" Property="BorderBrush" Value="{StaticResource DetectorAlarmBrush}" />
+                            <Setter TargetName="card" Property="BorderThickness" Value="2" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 구역 상세 위쪽 구역 탭 (가로 목록) -->
+    <Style x:Key="ZoneTabListStyle" TargetType="ListBox">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="ItemContainerStyle">
+            <Setter.Value>
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="Margin" Value="0,0,6,0" />
+                    <Setter Property="Cursor" Value="Hand" />
+                    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ListBoxItem">
+                                <Border x:Name="tab"
+                                        Height="34"
+                                        Padding="12,0"
+                                        Background="{StaticResource SurfaceBrush}"
+                                        BorderBrush="{StaticResource BorderSubtleBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8">
+                                    <ContentPresenter VerticalAlignment="Center" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="tab" Property="BorderBrush" Value="#94A3B8" />
+                                    </Trigger>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter TargetName="tab" Property="Background" Value="{StaticResource InfoBgBrush}" />
+                                        <Setter TargetName="tab" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 범례 칸 -->
+    <Style x:Key="LegendSwatchStyle" TargetType="Border">
+        <Setter Property="Width" Value="12" />
+        <Setter Property="Height" Value="12" />
+        <Setter Property="Margin" Value="12,0,5,0" />
+        <Setter Property="CornerRadius" Value="2" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- 선택한 칸 상세의 항목 이름 / 값 -->
+    <Style x:Key="DetailLabelStyle" TargetType="TextBlock">
+        <Setter Property="Margin" Value="0,12,0,3" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+    </Style>
+    <Style x:Key="DetailValueStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="14.5" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+</ResourceDictionary>

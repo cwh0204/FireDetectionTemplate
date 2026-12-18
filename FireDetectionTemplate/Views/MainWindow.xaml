@@ -91,7 +91,42 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- 3열: 구역 상태 요약 자리 (6단계에서 추가) -->
+                    <!-- 구역 상태 요약 (누르면 구역 상세) -->
+                    <ScrollViewer Grid.Column="2"
+                                  Margin="24,0"
+                                  VerticalAlignment="Center"
+                                  HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Disabled">
+                        <ItemsControl Focusable="False" ItemsSource="{Binding Board.Zones}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Command="{Binding DataContext.OpenZoneCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="{Binding}"
+                                            Style="{StaticResource ZoneChipButtonStyle}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse Margin="0,0,7,0"
+                                                     VerticalAlignment="Center"
+                                                     Style="{StaticResource HeadlineDotStyle}" />
+                                            <TextBlock Margin="0,0,8,0"
+                                                       VerticalAlignment="Center"
+                                                       FontSize="13"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                                       Text="{Binding Name}" />
+                                            <ItemsControl VerticalAlignment="Center"
+                                                          ItemsSource="{Binding Badges}"
+                                                          Style="{StaticResource StatusBadgeListStyle}" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
 
                     <!-- 시계 -->
                     <StackPanel Grid.Column="3"

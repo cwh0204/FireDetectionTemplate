@@ -1,14 +1,15 @@
-using CommunityToolkit.Mvvm.ComponentModel;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FireDetectionTemplate.Models;
 using FireDetectionTemplate.Services.Dialogs;
 using FireDetectionTemplate.Services.Navigation;
+using FireDetectionTemplate.ViewModels.Monitoring;
 using Microsoft.Extensions.Logging;
 
 namespace FireDetectionTemplate.ViewModels;
 
 /// <summary>
-/// 메인 셸(MainWindow)의 ViewModel입니다. 상단 헤더(화면 전환, 시계, 종료)를 담당합니다.
+/// 메인 셸(MainWindow)의 ViewModel입니다. 상단 헤더(화면 전환, 구역 상태 요약, 시계, 종료)를 담당합니다.
 /// </summary>
 public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
@@ -16,12 +17,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly IPasswordPromptService _passwordPrompt;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<MainViewModel> _logger;
+    private readonly OverviewViewModel _overview;
     private readonly ITimer _clockTimer;
     private bool _isClosePromptOpen;
     private bool _isNavigating;
     private AppPage _selectedPage = AppPage.Overview;
 
     public INavigationService Navigation { get; }
+
+    /// <summary>상단 구역 상태 요약 (어느 화면에서나 표시)</summary>
+    public MonitoringBoardViewModel Board { get; }
 
     public string ProductName => Models.AppInfo.ProductName;
 
@@ -39,12 +44,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public MainViewModel(
         INavigationService navigation,
+        MonitoringBoardViewModel board,
+        OverviewViewModel overview,
         IDialogService dialogService,
         IPasswordPromptService passwordPrompt,
         TimeProvider timeProvider,
         ILogger<MainViewModel> logger)
     {
         Navigation = navigation;
+        Board = board;
+        _overview = overview;
         _dialogService = dialogService;
         _passwordPrompt = passwordPrompt;
         _timeProvider = timeProvider;
@@ -75,29 +84,43 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private async Task RequestNavigateAsync(AppPage target)
+    /// <summary>상단 요약의 구역 칩: 상태판으로 가서 그 구역 상세를 엽니다.</summary>
+    [RelayCommand]
+    private async Task OpenZoneAsync(ZoneMonitorViewModel? zone)
+    {
+        if (zone == null) return;
+        if (_selectedPage == AppPage.Overview || await RequestNavigateAsync(AppPage.Overview))
+        {
+            _overview.OpenZone(zone);
+        }
+    }
+
+    /// <returns>화면을 바꿨으면 true (확인 창에서 취소하면 false)</returns>
+    private async Task<bool> RequestNavigateAsync(AppPage target)
     {
         if (_isNavigating)
         {
             OnPropertyChanged(nameof(SelectedPage));
-            return;
+            return false;
         }
 
         _isNavigating = true;
         try
         {
             if (Navigation.CurrentViewModel is INavigationGuard guard && !await guard.CanLeaveAsync())
-                return;
+                return false;
 
             if (target == AppPage.Settings && !await _passwordPrompt.RequestSettingsAccessAsync())
-                return;
+                return false;
 
             _selectedPage = target;
             NavigateToPage(target);
+            return true;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "{Page} 화면으로 전환하지 못했습니다", target);
+            return false;
         }
         finally
         {

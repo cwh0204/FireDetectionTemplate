@@ -87,7 +87,8 @@ public sealed class MonitoringStateEngine : IMonitoringStateReader
             else
             {
                 if (old != null) ClearZone(old, events, "설정 변경");
-                state = new ZoneState(zone) { Version = ++_version }; // 0은 "전체 읽기"라 새 구역도 0보다 큰 버전에서 시작
+                ++_version; // 0은 "전체 읽기"라 새 구역도 0보다 큰 버전에서 시작
+                state = new ZoneState(zone) { Version = _version, LayoutVersion = _version };
             }
 
             newZones[zone.Id] = state;
@@ -296,16 +297,25 @@ public sealed class MonitoringStateEngine : IMonitoringStateReader
             lock (zone.Gate)
             {
                 counts.Clear();
+                double sum = 0, max = double.MinValue;
+                int samples = 0;
                 foreach (var cell in zone.Cells)
                 {
                     counts[(int)cell.DisplayStatus]++;
+                    if (cell.AverageSample is double t)
+                    {
+                        sum += t;
+                        samples++;
+                        if (t > max) max = t;
+                    }
                 }
 
                 result.Add(new ZoneStatusSummary(
-                    zone.Config.Id, zone.Config.Name,
+                    zone.Config, zone.LayoutVersion,
                     counts[(int)DetectorStatus.Unknown], counts[(int)DetectorStatus.Normal], counts[(int)DetectorStatus.Warning],
                     counts[(int)DetectorStatus.Alarm], counts[(int)DetectorStatus.Fault], counts[(int)DetectorStatus.Offline],
-                    zone.Average(minSamples: 1)));
+                    samples > 0 ? sum / samples : null,
+                    samples > 0 ? max : null));
             }
         }
         return result;
@@ -364,6 +374,7 @@ public sealed class MonitoringStateEngine : IMonitoringStateReader
         public ZoneConfig Config = config;
         public readonly Cell[] Cells = new Cell[config.BayCount * config.LevelCount];
         public long Version;
+        public long LayoutVersion;
 
         public int IndexOf(int bay, int level) => (bay - 1) * Config.LevelCount + level;
 
