@@ -18,6 +18,8 @@
             <BooleanToVisibilityConverter x:Key="BoolToVis" />
             <converters:InverseBooleanConverter x:Key="InverseBool" />
             <converters:EnumEqualsConverter x:Key="EnumEquals" />
+            <converters:EnumToVisibilityConverter x:Key="EnumToVis" />
+            <converters:NullToVisibilityConverter x:Key="NullToVis" />
 
             <!-- ViewModel -> View 매핑 (새 화면 추가 시 여기와 App.xaml.cs DI 등록을 함께 수정) -->
             <DataTemplate DataType="{x:Type vm:OverviewViewModel}">
@@ -31,6 +33,9 @@
             </DataTemplate>
             <DataTemplate DataType="{x:Type dialogs:ConfirmDialogViewModel}">
                 <views:ConfirmDialogView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type dialogs:PasswordPromptViewModel}">
+                <views:PasswordPromptView />
             </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>

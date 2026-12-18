@@ -4,9 +4,11 @@ using System.Windows;
 using System.Windows.Threading;
 using FireDetectionTemplate.Models;
 using FireDetectionTemplate.Services;
+using FireDetectionTemplate.Services.Configuration;
 using FireDetectionTemplate.Services.Diagnostics;
 using FireDetectionTemplate.Services.Dialogs;
 using FireDetectionTemplate.Services.Navigation;
+using FireDetectionTemplate.Services.Security;
 using FireDetectionTemplate.Services.Storage;
 using FireDetectionTemplate.Services.Storage.Migrations;
 using FireDetectionTemplate.ViewModels;
@@ -65,6 +67,8 @@ public partial class App : Application
 
             int schemaVersion = _host.Services.GetRequiredService<IDatabaseInitializer>().Initialize();
             Log.Information("DB 준비 완료 ({DatabasePath}, 스키마 v{SchemaVersion})", AppPaths.AppDatabasePath, schemaVersion);
+
+            _host.Services.GetRequiredService<IMonitoringConfigService>().Load();
 
             await _host.StartAsync();
 
@@ -178,9 +182,15 @@ public partial class App : Application
             sp.GetRequiredService<ILogger<DatabaseInitializer>>(),
             sp.GetRequiredService<TimeProvider>()));
 
+        // 감시 설정·보안
+        services.AddSingleton<MonitoringConfigRepository>();
+        services.AddSingleton<IMonitoringConfigService, MonitoringConfigService>();
+        services.AddSingleton<ISettingsPasswordService, SettingsPasswordService>();
+
         // 화면 전환·다이얼로그
         services.AddSingleton<INavigationService, NavigationService>();
         services.AddSingleton<IDialogService, DialogService>();
+        services.AddSingleton<IPasswordPromptService, PasswordPromptService>();
 
         // ViewModels (상태를 유지하는 화면은 Singleton, 들어갈 때마다 새로 읽는 화면은 Transient)
         services.AddSingleton<MainViewModel>();

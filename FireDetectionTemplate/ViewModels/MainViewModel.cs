@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using FireDetectionTemplate.Models;
 using FireDetectionTemplate.Services.Dialogs;
 using FireDetectionTemplate.Services.Navigation;
+using Microsoft.Extensions.Logging;
 
 namespace FireDetectionTemplate.ViewModels;
 
@@ -12,16 +13,17 @@ namespace FireDetectionTemplate.ViewModels;
 public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
     private readonly IDialogService _dialogService;
+    private readonly IPasswordPromptService _passwordPrompt;
     private readonly TimeProvider _timeProvider;
+    private readonly ILogger<MainViewModel> _logger;
     private readonly ITimer _clockTimer;
     private bool _isClosePromptOpen;
+    private bool _isNavigating;
+    private AppPage _selectedPage = AppPage.Overview;
 
     public INavigationService Navigation { get; }
 
-    public string ProductName => AppInfo.ProductName;
-
-    [ObservableProperty]
-    private AppPage _selectedPage;
+    public string ProductName => Models.AppInfo.ProductName;
 
     [ObservableProperty]
     private string _currentTimeText = string.Empty;
@@ -35,19 +37,74 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>종료가 확인되어 View에 창 닫기를 요청합니다.</summary>
     public event EventHandler? CloseRequested;
 
-    public MainViewModel(INavigationService navigation, IDialogService dialogService, TimeProvider timeProvider)
+    public MainViewModel(
+        INavigationService navigation,
+        IDialogService dialogService,
+        IPasswordPromptService passwordPrompt,
+        TimeProvider timeProvider,
+        ILogger<MainViewModel> logger)
     {
         Navigation = navigation;
         _dialogService = dialogService;
+        _passwordPrompt = passwordPrompt;
         _timeProvider = timeProvider;
+        _logger = logger;
 
         UpdateClock();
         _clockTimer = _timeProvider.CreateTimer(_ => UpdateClock(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
 
-        NavigateToPage(SelectedPage);
+        NavigateToPage(_selectedPage);
     }
 
-    partial void OnSelectedPageChanged(AppPage value) => NavigateToPage(value);
+    /// <summary>
+    /// 현재 화면. 헤더 탭(RadioButton)과 양방향 바인딩됩니다.
+    /// </summary>
+    /// <remarks>
+    /// 탭을 누르면 바로 바뀌지 않고 <see cref="RequestNavigateAsync"/>에서 확인(저장 안 한 변경, 설정 비밀번호)을 거친 뒤 바뀝니다.
+    /// 취소되면 PropertyChanged로 탭 선택을 원래 화면으로 되돌립니다.
+    /// </remarks>
+    public AppPage SelectedPage
+    {
+        get => _selectedPage;
+        set
+        {
+            if (value != _selectedPage)
+            {
+                _ = RequestNavigateAsync(value);
+            }
+        }
+    }
+
+    private async Task RequestNavigateAsync(AppPage target)
+    {
+        if (_isNavigating)
+        {
+            OnPropertyChanged(nameof(SelectedPage));
+            return;
+        }
+
+        _isNavigating = true;
+        try
+        {
+            if (Navigation.CurrentViewModel is INavigationGuard guard && !await guard.CanLeaveAsync())
+                return;
+
+            if (target == AppPage.Settings && !await _passwordPrompt.RequestSettingsAccessAsync())
+                return;
+
+            _selectedPage = target;
+            NavigateToPage(target);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "{Page} 화면으로 전환하지 못했습니다", target);
+        }
+        finally
+        {
+            _isNavigating = false;
+            OnPropertyChanged(nameof(SelectedPage));
+        }
+    }
 
     private void NavigateToPage(AppPage page)
     {
