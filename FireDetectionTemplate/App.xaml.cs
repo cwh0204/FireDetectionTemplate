@@ -4,6 +4,10 @@ using System.Windows;
 using System.Windows.Threading;
 using FireDetectionTemplate.Models;
 using FireDetectionTemplate.Services;
+using FireDetectionTemplate.Services.Communication.Protocols;
+using FireDetectionTemplate.Services.Communication.Protocols.Crp;
+using FireDetectionTemplate.Services.Communication.Reception;
+using FireDetectionTemplate.Services.Communication.Transport;
 using FireDetectionTemplate.Services.Configuration;
 using FireDetectionTemplate.Services.Diagnostics;
 using FireDetectionTemplate.Services.Dialogs;
@@ -186,6 +190,13 @@ public partial class App : Application
         services.AddSingleton<MonitoringConfigRepository>();
         services.AddSingleton<IMonitoringConfigService, MonitoringConfigService>();
         services.AddSingleton<ISettingsPasswordService, SettingsPasswordService>();
+
+        // 통신 수신 (프로토콜·전송 방식은 구현체를 추가 등록해 늘린다)
+        services.AddSingleton<IProtocolHandler, CrpProtocolHandler>();
+        services.AddSingleton<IChannelTransportFactory, ChannelTransportFactory>();
+        services.AddSingleton<IReceptionQueue, ReceptionQueue>();
+        services.AddHostedService<ReceptionHostedService>();
+        services.AddHostedService<ReceptionSummaryService>(); // 임시: 5단계 판정·상태 관리가 큐를 읽게 되면 제거
 
         // 화면 전환·다이얼로그
         services.AddSingleton<INavigationService, NavigationService>();
