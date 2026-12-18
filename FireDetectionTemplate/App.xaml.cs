@@ -11,6 +11,7 @@ using FireDetectionTemplate.Services.Communication.Transport;
 using FireDetectionTemplate.Services.Configuration;
 using FireDetectionTemplate.Services.Diagnostics;
 using FireDetectionTemplate.Services.Dialogs;
+using FireDetectionTemplate.Services.Monitoring;
 using FireDetectionTemplate.Services.Navigation;
 using FireDetectionTemplate.Services.Security;
 using FireDetectionTemplate.Services.Storage;
@@ -196,7 +197,13 @@ public partial class App : Application
         services.AddSingleton<IChannelTransportFactory, ChannelTransportFactory>();
         services.AddSingleton<IReceptionQueue, ReceptionQueue>();
         services.AddHostedService<ReceptionHostedService>();
-        services.AddHostedService<ReceptionSummaryService>(); // 임시: 5단계 판정·상태 관리가 큐를 읽게 되면 제거
+
+        // 판정·상태 관리 (이벤트 처리기는 추가 등록해 늘린다: 7단계 경보, 8단계 저장)
+        services.AddSingleton<IDetectorEvaluator, DetectorEvaluator>();
+        services.AddSingleton<MonitoringStateEngine>();
+        services.AddSingleton<IMonitoringStateReader>(sp => sp.GetRequiredService<MonitoringStateEngine>());
+        services.AddSingleton<IMonitoringEventHandler, MonitoringEventLogger>();
+        services.AddHostedService<MonitoringStateService>();
 
         // 화면 전환·다이얼로그
         services.AddSingleton<INavigationService, NavigationService>();

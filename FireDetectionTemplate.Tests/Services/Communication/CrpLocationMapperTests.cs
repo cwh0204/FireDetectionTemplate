@@ -1,5 +1,6 @@
-using FireDetectionTemplate.Models.Configuration;
+﻿using FireDetectionTemplate.Models.Configuration;
 using FireDetectionTemplate.Models.Reception;
+using FireDetectionTemplate.Services.Communication.Protocols;
 using FireDetectionTemplate.Services.Communication.Protocols.Crp;
 using FireDetectionTemplate.Tests.TestSupport;
 
@@ -28,6 +29,17 @@ public class CrpLocationMapperTests
         var result = _mapper.Map(1, Message(boardId, (localBay, level)));
         Assert.Equal(0, result.OutsideCount);
         return Assert.Single(result.Readings).Location;
+    }
+
+    [Fact]
+    public void 장비_목록은_보드마다_맡는_연_범위를_갖는다()
+    {
+        var devices = _mapper.Devices;
+
+        Assert.Equal(9, devices.Count);
+        Assert.Equal(new DeviceCoverage(1, "001", 1, 1, 16, 0, 12), devices[0]);
+        Assert.Equal(new DeviceCoverage(1, "005", 1, 65, 70, 0, 12), devices[4]);
+        Assert.Equal(new DeviceCoverage(1, "104", 2, 49, 54, 0, 12), devices[8]);
     }
 
     [Fact]

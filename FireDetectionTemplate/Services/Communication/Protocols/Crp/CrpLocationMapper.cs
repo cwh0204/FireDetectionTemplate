@@ -13,6 +13,7 @@ namespace FireDetectionTemplate.Services.Communication.Protocols.Crp;
 public sealed class CrpLocationMapper : ILocationMapper
 {
     private readonly Dictionary<(int ChannelId, string BoardId), BoardPlacement> _boards = [];
+    private readonly List<DeviceCoverage> _devices = [];
 
     public CrpLocationMapper(MonitoringConfig config)
     {
@@ -23,14 +24,24 @@ public sealed class CrpLocationMapper : ILocationMapper
             for (int i = 0; i < zone.BoardIds.Count; i++)
             {
                 // 같은 채널의 보드 ID 중복은 저장 전 검사에서 막는다. 만약 있으면 먼저 나온 구역을 쓴다.
-                _boards.TryAdd(
+                if (!_boards.TryAdd(
                     (zone.ChannelId, zone.BoardIds[i]),
-                    new BoardPlacement(zone.Id, i, zone.BayCount, zone.LevelCount));
+                    new BoardPlacement(zone.Id, i, zone.BayCount, zone.LevelCount)))
+                {
+                    continue;
+                }
+
+                var (firstBay, lastBay) = CrpLimits.BayRangeOfBoard(i, zone.BayCount);
+                if (firstBay > lastBay || zone.LevelCount < 1) continue; // 연 수보다 보드가 많은 잘못된 설정
+
+                _devices.Add(new DeviceCoverage(zone.ChannelId, zone.BoardIds[i], zone.Id, firstBay, lastBay, 0, zone.LevelCount - 1));
             }
         }
     }
 
     public int BoardCount => _boards.Count;
+
+    public IReadOnlyList<DeviceCoverage> Devices => _devices;
 
     public MapResult Map(int channelId, DeviceMessage message)
     {

@@ -11,7 +11,21 @@ namespace FireDetectionTemplate.Services.Communication.Protocols;
 public interface ILocationMapper
 {
     MapResult Map(int channelId, DeviceMessage message);
+
+    /// <summary>
+    /// 설정에 등록된 장비와 그 장비가 맡는 감지기 범위. 장비 단위 통신 두절 감시에 씁니다
+    /// (한 번도 보내지 않은 장비도 두절로 판정해야 하므로 수신값이 아니라 설정에서 만듭니다).
+    /// </summary>
+    IReadOnlyList<DeviceCoverage> Devices { get; }
 }
+
+/// <summary>
+/// 장비 하나가 맡는 감지기 범위입니다 (구역 안의 연·단 직사각형).
+/// </summary>
+/// <param name="SourceId">수신값의 <see cref="ReceivedBatch.SourceId"/>와 같은 값 (CRP 보드 ID 등)</param>
+/// <param name="FirstBay">맡는 첫 연 (1부터)</param>
+/// <param name="FirstLevel">맡는 첫 단 (0부터)</param>
+public sealed record DeviceCoverage(int ChannelId, string SourceId, int ZoneId, int FirstBay, int LastBay, int FirstLevel, int LastLevel);
 
 /// <param name="ZoneId">장비가 속한 구역. 등록되지 않은 장비면 null</param>
 /// <param name="Readings">구역 안에 들어오는 감지기 값</param>
