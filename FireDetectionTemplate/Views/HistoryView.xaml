@@ -1,6 +1,380 @@
 ﻿<UserControl x:Class="FireDetectionTemplate.Views.HistoryView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:controls="clr-namespace:FireDetectionTemplate.Views.Controls">
-    <controls:PagePlaceholder Title="조회" Description="9단계(조회 화면)에서 이벤트와 측정값 조회를 구현합니다." />
+             xmlns:controls="clr-namespace:FireDetectionTemplate.Views.Controls"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:FireDetectionTemplate.ViewModels"
+             xmlns:vmh="clr-namespace:FireDetectionTemplate.ViewModels.History"
+             d:DataContext="{d:DesignInstance Type=vm:HistoryViewModel}"
+             d:DesignHeight="900"
+             d:DesignWidth="1600"
+             mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <Style x:Key="SegmentBorderStyle" TargetType="Border">
+            <Setter Property="Padding" Value="3" />
+            <Setter Property="Background" Value="{StaticResource BorderSubtleBrush}" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <Style x:Key="SegmentItemStyle"
+               BasedOn="{StaticResource ModeTabStyle}"
+               TargetType="RadioButton">
+            <Setter Property="Width" Value="78" />
+            <Setter Property="Height" Value="32" />
+        </Style>
+        <Style x:Key="LegendTextStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="LegendLineStyle" TargetType="Border">
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="3" />
+            <Setter Property="Margin" Value="14,0,6,0" />
+            <Setter Property="CornerRadius" Value="1.5" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="LegendDotStyle" TargetType="Ellipse">
+            <Setter Property="Width" Value="8" />
+            <Setter Property="Height" Value="8" />
+            <Setter Property="Margin" Value="14,0,6,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Margin="0,0,0,16" Style="{StaticResource SegmentBorderStyle}">
+            <StackPanel Orientation="Horizontal">
+                <RadioButton Content="이벤트"
+                             IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static vm:HistoryTab.Events}}"
+                             Style="{StaticResource ModeTabStyle}" />
+                <RadioButton Content="온도 추이"
+                             IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static vm:HistoryTab.Trend}}"
+                             Style="{StaticResource ModeTabStyle}" />
+            </StackPanel>
+        </Border>
+
+        <!-- ============ 이벤트 ============ -->
+        <Border Grid.Row="1"
+                DataContext="{Binding Events}"
+                Style="{StaticResource CardBorderStyle}"
+                Visibility="{Binding DataContext.SelectedTab, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EnumToVis}, ConverterParameter={x:Static vm:HistoryTab.Events}}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- 조건 -->
+                <WrapPanel Margin="0,0,0,8">
+                    <Border Margin="0,0,12,8" Style="{StaticResource SegmentBorderStyle}">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Content="오늘"
+                                         IsChecked="{Binding Period, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static vmh:EventPeriod.Today}}"
+                                         Style="{StaticResource SegmentItemStyle}" />
+                            <RadioButton Content="7일"
+                                         IsChecked="{Binding Period, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static vmh:EventPeriod.Week}}"
+                                         Style="{StaticResource SegmentItemStyle}" />
+                            <RadioButton Content="30일"
+                                         IsChecked="{Binding Period, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static vmh:EventPeriod.Month}}"
+                                         Style="{StaticResource SegmentItemStyle}" />
+                            <RadioButton Content="직접 지정"
+                                         IsChecked="{Binding Period, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static vmh:EventPeriod.Custom}}"
+                                         Style="{StaticResource SegmentItemStyle}" />
+                        </StackPanel>
+                    </Border>
+                    <StackPanel Margin="0,0,12,8"
+                                Orientation="Horizontal"
+                                Visibility="{Binding IsCustomPeriod, Converter={StaticResource BoolToVis}}">
+                        <DatePicker SelectedDate="{Binding FromDate}" Style="{StaticResource ModernDatePickerStyle}" />
+                        <TextBlock Margin="8,0"
+                                   VerticalAlignment="Center"
+                                   Text="~" />
+                        <DatePicker SelectedDate="{Binding ToDate}" Style="{StaticResource ModernDatePickerStyle}" />
+                    </StackPanel>
+                    <ComboBox Width="200"
+                              Margin="0,0,12,8"
+                              DisplayMemberPath="Name"
+                              ItemsSource="{Binding Zones}"
+                              SelectedItem="{Binding SelectedZone}"
+                              Style="{StaticResource ModernComboBoxStyle}" />
+                    <ComboBox Width="140"
+                              Margin="0,0,12,8"
+                              DisplayMemberPath="Name"
+                              ItemsSource="{Binding Kinds}"
+                              SelectedItem="{Binding SelectedKind}"
+                              Style="{StaticResource ModernComboBoxStyle}" />
+                    <Button Margin="0,0,0,8"
+                            Command="{Binding ReloadCommand}"
+                            Content="새로 고침"
+                            Style="{StaticResource SecondaryButtonStyle}" />
+                </WrapPanel>
+
+                <!-- 목록 -->
+                <DataGrid Grid.Row="1"
+                          AutoGenerateColumns="False"
+                          CanUserAddRows="False"
+                          CanUserReorderColumns="False"
+                          ItemsSource="{Binding Rows}"
+                          Style="{StaticResource ModernDataGridStyle}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Width="180"
+                                            Binding="{Binding TimeText, Mode=OneWay}"
+                                            Header="시각" />
+                        <DataGridTemplateColumn Width="160" Header="종류">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <ContentControl HorizontalAlignment="Left"
+                                                    Content="{Binding Badge}"
+                                                    ContentTemplate="{StaticResource StatusBadgeTemplate}"
+                                                    Focusable="False" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Width="160"
+                                            Binding="{Binding ZoneText, Mode=OneWay}"
+                                            Header="구역" />
+                        <DataGridTextColumn Width="110"
+                                            Binding="{Binding LocationText, Mode=OneWay}"
+                                            Header="위치" />
+                        <DataGridTextColumn Width="*"
+                                            Binding="{Binding Content, Mode=OneWay}"
+                                            Header="내용">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                    <Setter Property="ToolTip" Value="{Binding Event.Message}" />
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTemplateColumn Width="130">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Button Height="30"
+                                            Padding="12,0"
+                                            HorizontalAlignment="Right"
+                                            Command="{Binding DataContext.ShowTrendCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                            CommandParameter="{Binding}"
+                                            Content="추이 보기"
+                                            FontSize="12.5"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            ToolTip="발생 전후 30분의 온도를 봅니다"
+                                            Visibility="{Binding CanShowTrend, Converter={StaticResource BoolToVis}}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Grid.Row="1"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           Text="{Binding EmptyText}" />
+
+                <!-- 아래: 건수 / 더 보기 / 삭제 -->
+                <Grid Grid.Row="2" Margin="0,14,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock VerticalAlignment="Center"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Text="{Binding StatusText}" />
+                        <Button Margin="14,0,0,0"
+                                Command="{Binding LoadMoreCommand}"
+                                Content="더 보기"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Visibility="{Binding HasMore, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Margin="14,0,0,0"
+                                   VerticalAlignment="Center"
+                                   Foreground="{StaticResource TextMutedBrush}"
+                                   Text="조회 중…"
+                                   Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1"
+                               Margin="0,0,10,0"
+                               VerticalAlignment="Center"
+                               FontSize="12.5"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               Text="이 날짜 전의 이벤트 삭제 (그날은 남김)" />
+                    <DatePicker Grid.Column="2"
+                                Margin="0,0,8,0"
+                                SelectedDate="{Binding DeleteBeforeDate}"
+                                Style="{StaticResource ModernDatePickerStyle}" />
+                    <Button Grid.Column="3"
+                            Command="{Binding DeleteOldCommand}"
+                            Content="삭제"
+                            Foreground="{StaticResource DangerFgBrush}"
+                            Style="{StaticResource SecondaryButtonStyle}" />
+                </Grid>
+            </Grid>
+        </Border>
+
+        <!-- ============ 온도 추이 ============ -->
+        <Border Grid.Row="1"
+                DataContext="{Binding Trend}"
+                Style="{StaticResource CardBorderStyle}"
+                Visibility="{Binding DataContext.SelectedTab, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EnumToVis}, ConverterParameter={x:Static vm:HistoryTab.Trend}}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- 조건 -->
+                <WrapPanel Margin="0,0,0,8">
+                    <ComboBox Width="200"
+                              Margin="0,0,12,8"
+                              DisplayMemberPath="Name"
+                              ItemsSource="{Binding Zones}"
+                              SelectedItem="{Binding SelectedZone}"
+                              Style="{StaticResource ModernComboBoxStyle}" />
+                    <Border Margin="0,0,12,8" Style="{StaticResource SegmentBorderStyle}">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Width="92"
+                                         Content="구역 전체"
+                                         IsChecked="{Binding IsZoneTarget}"
+                                         Style="{StaticResource SegmentItemStyle}" />
+                            <RadioButton Width="92"
+                                         Content="감지기 하나"
+                                         IsChecked="{Binding IsDetectorTarget}"
+                                         Style="{StaticResource SegmentItemStyle}" />
+                        </StackPanel>
+                    </Border>
+                    <StackPanel Margin="0,0,12,8"
+                                Orientation="Horizontal"
+                                Visibility="{Binding IsDetectorTarget, Converter={StaticResource BoolToVis}}">
+                        <StackPanel.Resources>
+                            <Style BasedOn="{StaticResource ModernTextBoxStyle}" TargetType="TextBox">
+                                <Setter Property="Width" Value="62" />
+                                <Setter Property="MaxLength" Value="4" />
+                            </Style>
+                        </StackPanel.Resources>
+                        <TextBox Text="{Binding BayText, UpdateSourceTrigger=PropertyChanged}">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Return" Command="{Binding ReloadCommand}" />
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <TextBlock Margin="6,0,10,0"
+                                   VerticalAlignment="Center"
+                                   Text="연" />
+                        <TextBox Text="{Binding LevelText, UpdateSourceTrigger=PropertyChanged}">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Return" Command="{Binding ReloadCommand}" />
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <TextBlock Margin="6,0,0,0"
+                                   VerticalAlignment="Center"
+                                   Text="단" />
+                    </StackPanel>
+                    <Border Margin="0,0,12,8" Style="{StaticResource SegmentBorderStyle}">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Width="92"
+                                         Content="발생 전후"
+                                         IsChecked="{Binding Period, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static vmh:TrendPeriod.AroundEvent}}"
+                                         Style="{StaticResource SegmentItemStyle}"
+                                         Visibility="{Binding HasEventTime, Converter={StaticResource BoolToVis}}" />
+                            <RadioButton Content="1시간"
+                                         IsChecked="{Binding Period, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static vmh:TrendPeriod.Hour}}"
+                                         Style="{StaticResource SegmentItemStyle}" />
+                            <RadioButton Content="1일"
+                                         IsChecked="{Binding Period, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static vmh:TrendPeriod.Day}}"
+                                         Style="{StaticResource SegmentItemStyle}" />
+                            <RadioButton Content="7일"
+                                         IsChecked="{Binding Period, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static vmh:TrendPeriod.Week}}"
+                                         Style="{StaticResource SegmentItemStyle}" />
+                            <RadioButton Content="30일"
+                                         IsChecked="{Binding Period, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static vmh:TrendPeriod.Month}}"
+                                         Style="{StaticResource SegmentItemStyle}" />
+                            <RadioButton Content="직접 지정"
+                                         IsChecked="{Binding Period, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static vmh:TrendPeriod.Custom}}"
+                                         Style="{StaticResource SegmentItemStyle}" />
+                        </StackPanel>
+                    </Border>
+                    <StackPanel Margin="0,0,12,8"
+                                Orientation="Horizontal"
+                                Visibility="{Binding IsCustomPeriod, Converter={StaticResource BoolToVis}}">
+                        <DatePicker SelectedDate="{Binding FromDate}" Style="{StaticResource ModernDatePickerStyle}" />
+                        <TextBlock Margin="8,0"
+                                   VerticalAlignment="Center"
+                                   Text="~" />
+                        <DatePicker SelectedDate="{Binding ToDate}" Style="{StaticResource ModernDatePickerStyle}" />
+                    </StackPanel>
+                    <Button Margin="0,0,0,8"
+                            Command="{Binding ReloadCommand}"
+                            Content="조회"
+                            Style="{StaticResource PrimaryButtonStyle}" />
+                </WrapPanel>
+
+                <!-- 제목·요약 / 범례 -->
+                <Grid Grid.Row="1" Margin="0,4,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitleStyle}" Text="{Binding TitleText}" />
+                        <TextBlock Margin="0,4,0,0"
+                                   FontSize="12.5"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Text="{Binding SummaryText}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1"
+                                VerticalAlignment="Bottom"
+                                Orientation="Horizontal"
+                                Visibility="{Binding Series, Converter={StaticResource NullToVis}}">
+                        <TextBlock Margin="0,0,4,0"
+                                   Foreground="{StaticResource TextMutedBrush}"
+                                   Style="{StaticResource LegendTextStyle}"
+                                   Text="조회 중…"
+                                   Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}" />
+                        <Border Background="{StaticResource ChartMaxBrush}" Style="{StaticResource LegendLineStyle}" />
+                        <TextBlock Style="{StaticResource LegendTextStyle}" Text="최고 온도" />
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding HasAverage, Converter={StaticResource BoolToVis}}">
+                            <Border Background="{StaticResource ChartAverageBrush}" Style="{StaticResource LegendLineStyle}" />
+                            <TextBlock Style="{StaticResource LegendTextStyle}" Text="평균 온도" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding HasSamples, Converter={StaticResource BoolToVis}}">
+                            <Ellipse Fill="{StaticResource DetectorAlarmBrush}" Style="{StaticResource LegendDotStyle}" />
+                            <TextBlock Style="{StaticResource LegendTextStyle}" Text="화재 중 수신값" />
+                            <Ellipse Fill="{StaticResource DetectorWarningBrush}" Style="{StaticResource LegendDotStyle}" />
+                            <TextBlock Style="{StaticResource LegendTextStyle}" Text="주의 중 수신값" />
+                            <Ellipse Fill="{StaticResource DetectorOfflineBrush}" Style="{StaticResource LegendDotStyle}" />
+                            <TextBlock Style="{StaticResource LegendTextStyle}" Text="해제 직후" />
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+
+                <controls:TrendChartControl Grid.Row="2"
+                                            HighTemperature="{Binding HighTemperature}"
+                                            Series="{Binding Series}"
+                                            WarningTemperature="{Binding WarningTemperature}" />
+                <TextBlock Grid.Row="2"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           Text="{Binding EmptyText}" />
+
+                <TextBlock Grid.Row="3"
+                           Margin="0,10,0,0"
+                           FontSize="12.5"
+                           Foreground="{StaticResource WarningFgBrush}"
+                           Text="{Binding NoticeText}"
+                           Visibility="{Binding NoticeText, Converter={StaticResource NullToVis}}" />
+            </Grid>
+        </Border>
+    </Grid>
 </UserControl>

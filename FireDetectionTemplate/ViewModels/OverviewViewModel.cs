@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using FireDetectionTemplate.Models.Configuration;
 using FireDetectionTemplate.Models.Monitoring;
 using FireDetectionTemplate.Services.Monitoring;
+using FireDetectionTemplate.ViewModels.Alarms;
 using FireDetectionTemplate.ViewModels.Monitoring;
 
 namespace FireDetectionTemplate.ViewModels;
@@ -84,6 +85,17 @@ public sealed partial class OverviewViewModel : ObservableObject
             ? zone.IndexOf(l.Bay, l.Level)
             : -1;
         return true;
+    }
+
+    /// <summary>선택한 칸의 "온도 추이 보기"를 눌렀습니다.</summary>
+    public event EventHandler<ZoneRequestedEventArgs>? TrendRequested;
+
+    [RelayCommand]
+    private void ShowTrend()
+    {
+        if (DetailZone is not { } zone || SelectedIndex < 0 || SelectedIndex >= zone.Cells.Length) return;
+        var cell = zone.Cells[SelectedIndex];
+        TrendRequested?.Invoke(this, new ZoneRequestedEventArgs(zone.ZoneId, new Models.Reception.DetectorLocation(zone.ZoneId, cell.Bay, cell.Level)));
     }
 
     [RelayCommand]

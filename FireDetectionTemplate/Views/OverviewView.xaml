@@ -251,6 +251,11 @@
 
                             <TextBlock Style="{StaticResource DetailLabelStyle}" Text="담당 장비" />
                             <TextBlock Style="{StaticResource DetailValueStyle}" Text="{Binding SelectedCell.DeviceText}" />
+
+                            <Button Margin="0,20,0,0"
+                                    Command="{Binding ShowTrendCommand}"
+                                    Content="온도 추이 보기"
+                                    Style="{StaticResource SecondaryButtonStyle}" />
                         </StackPanel>
                     </Grid>
                 </Border>

@@ -38,12 +38,15 @@ public sealed record FireAlarmEntry(
     public bool IsRestored { get; init; }
 }
 
-/// <summary>사용자가 경보에 한 조작</summary>
+/// <summary>이벤트로 남기는 사용자 조작</summary>
 public enum OperatorActionKind
 {
     FireAcknowledged,
     NoticeAcknowledged,
     BuzzerSilenced,
+
+    /// <summary>조회 화면에서 지난 이벤트를 삭제</summary>
+    EventsDeleted,
 }
 
 /// <summary>

@@ -37,6 +37,10 @@
     <Color x:Key="DetectorFaultColor">#7C3AED</Color>
     <Color x:Key="DetectorOfflineColor">#9CA3AF</Color>
 
+    <!-- 그래프 선 색상 (상태 색과 겹치지 않게, 색각 이상에서도 구분되는 조합) -->
+    <Color x:Key="ChartMaxColor">#2563EB</Color>
+    <Color x:Key="ChartAverageColor">#0D9488</Color>
+
     <!-- 브러시 -->
     <SolidColorBrush x:Key="PrimaryBrush" Color="{StaticResource PrimaryColor}" />
     <SolidColorBrush x:Key="PrimaryDarkBrush" Color="{StaticResource PrimaryDarkColor}" />
@@ -56,5 +60,8 @@
     <SolidColorBrush x:Key="DetectorAlarmBrush" Color="{StaticResource DetectorAlarmColor}" />
     <SolidColorBrush x:Key="DetectorFaultBrush" Color="{StaticResource DetectorFaultColor}" />
     <SolidColorBrush x:Key="DetectorOfflineBrush" Color="{StaticResource DetectorOfflineColor}" />
+
+    <SolidColorBrush x:Key="ChartMaxBrush" Color="{StaticResource ChartMaxColor}" />
+    <SolidColorBrush x:Key="ChartAverageBrush" Color="{StaticResource ChartAverageColor}" />
 
 </ResourceDictionary>

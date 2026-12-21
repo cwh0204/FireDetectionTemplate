@@ -25,34 +25,7 @@ public sealed class EventRepository(IDbConnectionFactory connectionFactory, Time
         using var connection = connectionFactory.OpenConnection();
         using var transaction = connection.BeginTransaction();
 
-        foreach (var e in events)
-        {
-            connection.Execute("""
-                INSERT INTO events (occurred_at, category, change_kind, zone_id, zone_name, source_id, bay, level,
-                                    location_count, locations, cause, temperature, zone_average, detail, message)
-                VALUES ($time, $category, $change, $zoneId, $zoneName, $sourceId, $bay, $level,
-                        $count, $locations, $cause, $temperature, $average, $detail, $message)
-                """,
-                new
-                {
-                    time = LocalTime.ToLocal(e.Time, Zone),
-                    category = e.Category,
-                    change = e.Change,
-                    zoneId = e.ZoneId,
-                    zoneName = e.ZoneName,
-                    sourceId = e.SourceId,
-                    bay = e.Bay,
-                    level = e.Level,
-                    count = e.LocationCount,
-                    locations = e.Locations,
-                    cause = e.Cause,
-                    temperature = e.Temperature,
-                    average = e.ZoneAverage,
-                    detail = e.Detail,
-                    message = e.Message,
-                },
-                transaction);
-        }
+        foreach (var e in events) InsertEvent(connection, transaction, e, Zone);
 
         if (pendingFires != null)
         {
@@ -82,6 +55,33 @@ public sealed class EventRepository(IDbConnectionFactory connectionFactory, Time
 
         transaction.Commit();
     }
+
+    internal static void InsertEvent(DbConnection connection, DbTransaction transaction, EventRecord e, TimeZoneInfo zone)
+        => connection.Execute("""
+            INSERT INTO events (occurred_at, category, change_kind, zone_id, zone_name, source_id, bay, level,
+                                location_count, locations, cause, temperature, zone_average, detail, message)
+            VALUES ($time, $category, $change, $zoneId, $zoneName, $sourceId, $bay, $level,
+                    $count, $locations, $cause, $temperature, $average, $detail, $message)
+            """,
+            new
+            {
+                time = LocalTime.ToLocal(e.Time, zone),
+                category = e.Category,
+                change = e.Change,
+                zoneId = e.ZoneId,
+                zoneName = e.ZoneName,
+                sourceId = e.SourceId,
+                bay = e.Bay,
+                level = e.Level,
+                count = e.LocationCount,
+                locations = e.Locations,
+                cause = e.Cause,
+                temperature = e.Temperature,
+                average = e.ZoneAverage,
+                detail = e.Detail,
+                message = e.Message,
+            },
+            transaction);
 
     /// <summary>경보 정밀 기록을 Appender로 한 번에 넣습니다.</summary>
     public void WriteSamples(IReadOnlyList<AlarmSample> samples)

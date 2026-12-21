@@ -5,7 +5,7 @@ using FireDetectionTemplate.Services.Security;
 namespace FireDetectionTemplate.ViewModels.Dialogs;
 
 /// <summary>
-/// 설정 화면 진입 전 비밀번호를 확인하는 모달입니다. 초기 비밀번호 힌트는 표시하지 않습니다.
+/// 설정 화면 진입·이벤트 삭제 전 비밀번호를 확인하는 모달입니다. 초기 비밀번호 힌트는 표시하지 않습니다.
 /// </summary>
 public sealed partial class PasswordPromptViewModel : ObservableObject
 {
@@ -21,8 +21,14 @@ public sealed partial class PasswordPromptViewModel : ObservableObject
 
     public bool HasError => !string.IsNullOrEmpty(ErrorMessage);
 
-    public PasswordPromptViewModel(ISettingsPasswordService passwordService, Action<bool> onClose)
+    public string Title { get; }
+
+    public string Message { get; }
+
+    public PasswordPromptViewModel(string title, string message, ISettingsPasswordService passwordService, Action<bool> onClose)
     {
+        Title = title;
+        Message = message;
         _passwordService = passwordService;
         _onClose = onClose;
     }

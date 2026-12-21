@@ -12,6 +12,7 @@ using FireDetectionTemplate.Services.Communication.Transport;
 using FireDetectionTemplate.Services.Configuration;
 using FireDetectionTemplate.Services.Diagnostics;
 using FireDetectionTemplate.Services.Dialogs;
+using FireDetectionTemplate.Services.History;
 using FireDetectionTemplate.Services.Monitoring;
 using FireDetectionTemplate.Services.Navigation;
 using FireDetectionTemplate.Services.Security;
@@ -20,6 +21,7 @@ using FireDetectionTemplate.Services.Storage.Migrations;
 using FireDetectionTemplate.ViewModels;
 using FireDetectionTemplate.ViewModels.Alarms;
 using FireDetectionTemplate.ViewModels.Dialogs;
+using FireDetectionTemplate.ViewModels.History;
 using FireDetectionTemplate.ViewModels.Monitoring;
 using FireDetectionTemplate.Views;
 using Microsoft.Extensions.DependencyInjection;
@@ -223,6 +225,12 @@ public partial class App : Application
         services.AddSingleton<ITelemetrySink>(sp => sp.GetRequiredService<TelemetryRecorder>());
         services.AddHostedService(sp => sp.GetRequiredService<TelemetryRecorder>());
 
+        // 조회 (이벤트, 온도 추이)
+        services.AddSingleton<IEventHistoryService, EventHistoryService>();
+        services.AddSingleton<ITrendHistoryService>(sp => new TrendHistoryService(
+            AppPaths.TelemetryDirectory, AppPaths.SummaryDirectory,
+            sp.GetRequiredService<IDbConnectionFactory>(), sp.GetRequiredService<ILogger<TrendHistoryService>>()));
+
         // 통신 수신 (프로토콜·전송 방식은 구현체를 추가 등록해 늘린다)
         services.AddSingleton<IProtocolHandler, CrpProtocolHandler>();
         services.AddSingleton<IChannelTransportFactory, ChannelTransportFactory>();
@@ -254,7 +262,9 @@ public partial class App : Application
         services.AddSingleton<AlarmPanelViewModel>(); // 경보 팝업·알림 (메인 창을 띄울 때 시작)
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<OverviewViewModel>();
-        services.AddTransient<HistoryViewModel>();
+        services.AddSingleton<EventHistoryViewModel>();
+        services.AddSingleton<TrendHistoryViewModel>();
+        services.AddSingleton<HistoryViewModel>(); // 조회 조건을 유지하고, 들어올 때마다 다시 조회
         services.AddTransient<SettingsViewModel>();
 
         // Views

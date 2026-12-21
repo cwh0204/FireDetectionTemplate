@@ -19,6 +19,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<MainViewModel> _logger;
     private readonly OverviewViewModel _overview;
+    private readonly HistoryViewModel _history;
     private readonly ITimer _clockTimer;
     private bool _isClosePromptOpen;
     private bool _isNavigating;
@@ -50,6 +51,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         INavigationService navigation,
         MonitoringBoardViewModel board,
         OverviewViewModel overview,
+        HistoryViewModel history,
         AlarmPanelViewModel alarms,
         IDialogService dialogService,
         IPasswordPromptService passwordPrompt,
@@ -59,6 +61,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Navigation = navigation;
         Board = board;
         _overview = overview;
+        overview.TrendRequested += OnDetectorTrendRequested;
+        _history = history;
         Alarms = alarms;
         alarms.ZoneRequested += OnAlarmZoneRequested;
         _dialogService = dialogService;
@@ -118,6 +122,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>구역 상세의 "온도 추이 보기": 조회 화면으로 가서 그 감지기의 추이를 엽니다.</summary>
+    private async void OnDetectorTrendRequested(object? sender, ZoneRequestedEventArgs e)
+    {
+        try
+        {
+            if (e.Location is { } location && await RequestNavigateAsync(AppPage.History))
+            {
+                string zoneName = Board.Find(e.ZoneId)?.Name ?? $"구역 {e.ZoneId}";
+                _history.ShowDetectorTrend(e.ZoneId, zoneName, location.Bay, location.Level, around: null);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "온도 추이 열기 실패 (구역 {ZoneId})", e.ZoneId);
+        }
+    }
+
     /// <returns>화면을 바꿨으면 true (확인 창에서 취소하면 false)</returns>
     private async Task<bool> RequestNavigateAsync(AppPage target)
     {
@@ -161,6 +182,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 break;
             case AppPage.History:
                 Navigation.NavigateTo<HistoryViewModel>();
+                _history.Activate(); // 들어올 때마다 새로 조회
                 break;
             case AppPage.Settings:
                 Navigation.NavigateTo<SettingsViewModel>();
