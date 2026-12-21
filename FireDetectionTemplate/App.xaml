@@ -1,4 +1,4 @@
-﻿<Application x:Class="FireDetectionTemplate.App"
+<Application x:Class="FireDetectionTemplate.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:converters="clr-namespace:FireDetectionTemplate.Converters"
@@ -21,6 +21,7 @@
             <converters:EnumEqualsConverter x:Key="EnumEquals" />
             <converters:EnumToVisibilityConverter x:Key="EnumToVis" />
             <converters:NullToVisibilityConverter x:Key="NullToVis" />
+            <converters:StatusNameConverter x:Key="StatusName" />
 
             <!-- ViewModel -> View 매핑 (새 화면 추가 시 여기와 App.xaml.cs DI 등록을 함께 수정) -->
             <DataTemplate DataType="{x:Type vm:OverviewViewModel}">

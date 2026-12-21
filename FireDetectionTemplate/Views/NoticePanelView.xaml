@@ -29,7 +29,7 @@
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Style="{StaticResource CardTitleStyle}" Text="알림" />
                     <TextBlock Margin="0,3,0,0"
-                               FontSize="12"
+                               FontSize="13"
                                Foreground="{StaticResource TextMutedBrush}">
                         <Run Text="확인 안 한 알림" />
                         <Run FontWeight="Bold" Text="{Binding UnacknowledgedNoticeCount, Mode=OneWay}" /><Run Text="건" />
@@ -72,7 +72,7 @@
                             <Border Margin="0,0,0,8"
                                     Padding="14,10"
                                     BorderThickness="1"
-                                    CornerRadius="10">
+                                    CornerRadius="6">
                                 <Border.Style>
                                     <Style TargetType="Border">
                                         <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
@@ -94,13 +94,13 @@
                                              VerticalAlignment="Top"
                                              Style="{StaticResource NoticeKindDotStyle}" />
                                     <StackPanel Grid.Column="1">
-                                        <TextBlock FontSize="14"
+                                        <TextBlock FontSize="15.5"
                                                    FontWeight="Bold"
                                                    Foreground="{StaticResource TextPrimaryBrush}"
                                                    Text="{Binding Title}"
                                                    TextWrapping="Wrap" />
                                         <TextBlock Margin="0,3,0,0"
-                                                   FontSize="12.5"
+                                                   FontSize="14"
                                                    Foreground="{StaticResource TextSecondaryBrush}"
                                                    Text="{Binding Detail}"
                                                    TextWrapping="Wrap" />
@@ -110,7 +110,7 @@
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <TextBlock VerticalAlignment="Center"
-                                                       FontSize="12"
+                                                       FontSize="13"
                                                        Foreground="{StaticResource TextMutedBrush}">
                                                 <Run Text="{Binding TimeText, Mode=OneWay}" />
                                                 <Run Text="  ·  " />

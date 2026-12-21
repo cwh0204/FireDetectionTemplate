@@ -2,40 +2,40 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- 브랜드 / 포인트 색상 -->
-    <Color x:Key="PrimaryColor">#102A43</Color>
-    <Color x:Key="PrimaryDarkColor">#0B1F33</Color>
+    <Color x:Key="PrimaryColor">#14212B</Color>
+    <Color x:Key="PrimaryDarkColor">#0E1820</Color>
     <Color x:Key="AccentColor">#2563EB</Color>
     <Color x:Key="AccentHoverColor">#1D4ED8</Color>
 
     <!-- 표면(Surface) & 보더(Border) -->
-    <Color x:Key="WindowBackgroundColor">#F4F6F9</Color>
+    <Color x:Key="WindowBackgroundColor">#F1F3F2</Color>
     <Color x:Key="SurfaceColor">#FFFFFF</Color>
-    <Color x:Key="SubtleSurfaceColor">#F8FAFC</Color>
-    <Color x:Key="BorderSubtleColor">#E5E7EB</Color>
-    <Color x:Key="BorderDefaultColor">#CBD5E1</Color>
+    <Color x:Key="SubtleSurfaceColor">#F5F7F7</Color>
+    <Color x:Key="BorderSubtleColor">#DCE2E5</Color>
+    <Color x:Key="BorderDefaultColor">#B7C1C8</Color>
 
     <!-- 텍스트 위계 -->
-    <Color x:Key="TextPrimaryColor">#111827</Color>
-    <Color x:Key="TextSecondaryColor">#4B5563</Color>
-    <Color x:Key="TextMutedColor">#9CA3AF</Color>
+    <Color x:Key="TextPrimaryColor">#17212B</Color>
+    <Color x:Key="TextSecondaryColor">#4C5965</Color>
+    <Color x:Key="TextMutedColor">#66727D</Color>
     <Color x:Key="ShadowColor">#0F172A</Color>
 
     <!-- 시맨틱 상태 색상 -->
-    <SolidColorBrush x:Key="SuccessBgBrush" Color="#ECFDF5" />
-    <SolidColorBrush x:Key="SuccessFgBrush" Color="#059669" />
-    <SolidColorBrush x:Key="WarningBgBrush" Color="#FFFBEB" />
-    <SolidColorBrush x:Key="WarningFgBrush" Color="#D97706" />
-    <SolidColorBrush x:Key="DangerBgBrush" Color="#FEF2F2" />
-    <SolidColorBrush x:Key="DangerFgBrush" Color="#DC2626" />
+    <SolidColorBrush x:Key="SuccessBgBrush" Color="#DCF3E3" />
+    <SolidColorBrush x:Key="SuccessFgBrush" Color="#17713F" />
+    <SolidColorBrush x:Key="WarningBgBrush" Color="#FFF0D4" />
+    <SolidColorBrush x:Key="WarningFgBrush" Color="#8A4D00" />
+    <SolidColorBrush x:Key="DangerBgBrush" Color="#FDEEEC" />
+    <SolidColorBrush x:Key="DangerFgBrush" Color="#B01A10" />
     <SolidColorBrush x:Key="InfoBgBrush" Color="#EFF6FF" />
     <SolidColorBrush x:Key="InfoFgBrush" Color="#2563EB" />
 
-    <!-- 감지기 상태 색상 (상태판·구역 상세·상단 요약 공용) -->
-    <Color x:Key="DetectorNormalColor">#16A34A</Color>
-    <Color x:Key="DetectorWarningColor">#F59E0B</Color>
-    <Color x:Key="DetectorAlarmColor">#DC2626</Color>
-    <Color x:Key="DetectorFaultColor">#7C3AED</Color>
-    <Color x:Key="DetectorOfflineColor">#9CA3AF</Color>
+    <!-- 감지기 상태 색상 (상태판·구역 상세·상단 요약 공용). 정상은 밝은 초록: 진한 이상 칸이 묻히지 않게 -->
+    <Color x:Key="DetectorNormalColor">#8ED6A5</Color>
+    <Color x:Key="DetectorWarningColor">#F5A300</Color>
+    <Color x:Key="DetectorAlarmColor">#D32318</Color>
+    <Color x:Key="DetectorFaultColor">#6A3CC2</Color>
+    <Color x:Key="DetectorOfflineColor">#8D99A3</Color>
 
     <!-- 그래프 선 색상 (상태 색과 겹치지 않게, 색각 이상에서도 구분되는 조합) -->
     <Color x:Key="ChartMaxColor">#2563EB</Color>
@@ -60,6 +60,18 @@
     <SolidColorBrush x:Key="DetectorAlarmBrush" Color="{StaticResource DetectorAlarmColor}" />
     <SolidColorBrush x:Key="DetectorFaultBrush" Color="{StaticResource DetectorFaultColor}" />
     <SolidColorBrush x:Key="DetectorOfflineBrush" Color="{StaticResource DetectorOfflineColor}" />
+
+    <!-- 깜빡이는 화재 칸의 옅은 단계 / 정상 칸 위 온도 글자 -->
+    <SolidColorBrush x:Key="DetectorAlarmDimBrush" Color="#F4A79F" />
+    <SolidColorBrush x:Key="DetectorNormalTextBrush" Color="#123D25" />
+    <SolidColorBrush x:Key="FaultBgBrush" Color="#ECE5FA" />
+    <SolidColorBrush x:Key="OfflineBgBrush" Color="#E6EAED" />
+
+    <!-- 상단 바 (짙은 바탕) -->
+    <SolidColorBrush x:Key="HeaderTextBrush" Color="#B9C4CD" />
+    <SolidColorBrush x:Key="HeaderBorderBrush" Color="#44535F" />
+    <SolidColorBrush x:Key="HeaderHoverBrush" Color="#22323E" />
+    <SolidColorBrush x:Key="HeaderNoticeBrush" Color="#FFC45C" />
 
     <SolidColorBrush x:Key="ChartMaxBrush" Color="{StaticResource ChartMaxColor}" />
     <SolidColorBrush x:Key="ChartAverageBrush" Color="{StaticResource ChartAverageColor}" />

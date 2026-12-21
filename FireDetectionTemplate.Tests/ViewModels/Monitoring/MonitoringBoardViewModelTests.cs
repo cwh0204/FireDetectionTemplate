@@ -236,6 +236,91 @@ public class MonitoringBoardViewModelTests
     }
 
     [Fact]
+    public void 전체_현황과_확인할_곳은_모든_구역을_합친다()
+    {
+        Apply(Config());
+        var board = CreateBoard();
+        Assert.StartsWith("감지기 160개", board.IssueEmptyText);
+
+        Send((6, 0, ReportedCondition.Normal, 50.0), (7, 0, ReportedCondition.Fault, null));
+        board.Refresh();
+        _time.Advance(TimeSpan.FromMinutes(3));
+        Send((5, 3, ReportedCondition.SmokeDetected, 27.5), (6, 0, ReportedCondition.Normal, 50.0), (7, 0, ReportedCondition.Fault, null));
+        board.Refresh();
+
+        Assert.Equal(["화재 1", "주의 1", "고장 1", "두절 0", "수신 전 96", "정상 61"], board.Totals.Select(t => $"{t.Name} {t.Count}"));
+        Assert.Equal(["1라인, 5연 3단", "1라인, 6연 0단", "1라인, 7연 0단"], board.Issues.Select(i => i.Title));
+        Assert.EndsWith("방금", board.Issues[0].SubText);
+        Assert.EndsWith("3분 전", board.Issues[1].SubText);
+        Assert.Equal("", board.IssueEmptyText);
+    }
+
+    [Fact]
+    public void 구역을_열면_가장_급한_칸을_고르고_목록을_누르면_그_칸으로_간다()
+    {
+        Apply(Config());
+        var board = CreateBoard();
+        var overview = new OverviewViewModel(board, _time);
+        Send((5, 3, ReportedCondition.SmokeDetected, 27.5), (2, 0, ReportedCondition.Fault, null));
+        board.Refresh();
+        var zone = board.Zones[0];
+
+        overview.OpenZone(zone);
+        Assert.Equal(zone.IndexOf(5, 3), overview.SelectedIndex);
+        Assert.Equal(2, overview.DetailIssues.Count);
+
+        overview.OpenZone(board.Zones[1]);
+        overview.OpenIssue(board.Issues[1]);
+        Assert.Same(zone, overview.DetailZone);
+        Assert.Equal(zone.IndexOf(2, 0), overview.SelectedIndex);
+    }
+
+    [Fact]
+    public void 연기_화재만_있으면_최고_온도를_화재로_표시하지_않는다()
+    {
+        Apply(Config());
+        var board = CreateBoard();
+
+        Send((5, 3, ReportedCondition.SmokeDetected, 27.5));
+        board.Refresh();
+        Assert.Equal(DetectorStatus.Normal, board.Zones[0].HottestStatus);
+
+        Send((5, 3, ReportedCondition.Normal, 90.0));
+        board.Refresh();
+        Assert.Equal(DetectorStatus.Alarm, board.Zones[0].HottestStatus);
+    }
+
+    [Theory]
+    [InlineData("32", "3", true)]
+    [InlineData(" 1 ", "0", true)]
+    [InlineData("0", "0", false)]
+    [InlineData("33", "0", false)]
+    [InlineData("1", "4", false)]
+    [InlineData("", "1", false)]
+    [InlineData("a", "1", false)]
+    public void 연_단을_입력하면_그_칸을_고른다(string bay, string level, bool found)
+    {
+        Apply(Config());
+        var board = CreateBoard();
+        var overview = new OverviewViewModel(board, _time);
+        overview.OpenZone(board.Zones[0]);
+        (overview.GotoBay, overview.GotoLevel) = (bay, level);
+
+        overview.GotoCell();
+
+        Assert.Equal(found, overview.SelectedIndex >= 0);
+        Assert.Equal(found ? "" : "1~32연, 0~3단", overview.GotoError);
+        if (found) Assert.Equal($"{bay.Trim()}연 {level}단", overview.SelectedCell!.Title);
+    }
+
+    [Theory]
+    [InlineData(DetectorStatus.Normal, false, "85연 3단 · 28.4℃ · 정상")]
+    [InlineData(DetectorStatus.Offline, true, "85연 3단 · 두절")]
+    [InlineData(DetectorStatus.Alarm, true, "85연 3단 · 28.4℃ · 화재 · 통신 두절")]
+    public void 칸_설명은_위치와_온도와_상태를_보여준다(DetectorStatus status, bool deviceOffline, string expected)
+        => Assert.Equal(expected, ZoneMonitorViewModel.CellText(new DetectorCellView(85, 3, status, DetectorCause.None, 28.4, T0, deviceOffline)));
+
+    [Fact]
     public void 다른_구역을_열면_칸_선택을_지운다()
     {
         Apply(Config());

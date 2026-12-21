@@ -19,6 +19,7 @@ public sealed partial class ZoneMonitorViewModel : ObservableObject
 {
     private readonly List<DetectorCellView> _buffer = [];
     private long _since;
+    private ZoneConfig? _issuesConfig;
 
     public ZoneMonitorViewModel(ZoneStatusSummary summary)
     {
@@ -78,6 +79,19 @@ public sealed partial class ZoneMonitorViewModel : ObservableObject
     [ObservableProperty]
     private string _maxText = "-";
 
+    /// <summary>구역 평균 온도 (선택한 칸과의 차이 표시용)</summary>
+    public double? Average { get; private set; }
+
+    /// <summary>가장 뜨거운 칸의 상태 (최고 온도 글자색). 연기 화재만 있을 때 정상 온도가 빨갛게 보이지 않게 구역 상태와 따로 둔다.</summary>
+    [ObservableProperty]
+    private DetectorStatus _hottestStatus = DetectorStatus.Normal;
+
+    /// <summary>확인할 곳 (급한 순서)</summary>
+    public IReadOnlyList<ZoneIssue> Issues { get; private set; } = [];
+
+    /// <summary>축소 격자 위 위치 표시 (급한 순서)</summary>
+    public IReadOnlyList<ZoneCallout> Callouts { get; private set; } = [];
+
     /// <summary>0이 아닌 상태 수 (화재 → 주의 → 고장 → 두절 → 수신 전 순서). 모두 정상이면 "정상" 하나.</summary>
     [ObservableProperty]
     private IReadOnlyList<StatusBadge> _badges = [];
@@ -101,10 +115,11 @@ public sealed partial class ZoneMonitorViewModel : ObservableObject
         }
         else if (!ReferenceEquals(summary.Zone, Config))
         {
-            Config = summary.Zone; // 이름만 바뀐 경우
+            Config = summary.Zone; // 이름·보드 번호만 바뀐 경우
         }
 
         bool changed = false;
+        bool configChanged = !ReferenceEquals(Config, _issuesConfig);
         _buffer.Clear();
         long next = reader.CopyChanges(ZoneId, _since, _buffer);
         if (next >= 0)
@@ -120,6 +135,7 @@ public sealed partial class ZoneMonitorViewModel : ObservableObject
         }
 
         ApplyCounts(summary);
+        if (changed || configChanged) UpdateIssues();
 
         bool blinkChanged = BlinkOn != blinkOn;
         BlinkOn = blinkOn;
@@ -139,6 +155,7 @@ public sealed partial class ZoneMonitorViewModel : ObservableObject
             cells[i] = new DetectorCellView(i / LevelCount + 1, i % LevelCount, DetectorStatus.Unknown, DetectorCause.None, null, null, false);
         }
         Cells = cells;
+        UpdateIssues();
         _since = 0;
         RenderVersion++;
     }
@@ -153,30 +170,49 @@ public sealed partial class ZoneMonitorViewModel : ObservableObject
         Fault = s.Fault;
         Offline = s.Offline;
         Unknown = s.Unknown;
+        Average = s.AverageTemperature;
         AverageText = TemperatureText(s.AverageTemperature);
         MaxText = TemperatureText(s.MaxTemperature);
 
         if (countsChanged || Badges.Count == 0)
         {
-            Badges = BuildBadges(s);
+            Badges = BuildBadges(s.Normal, s.Warning, s.Alarm, s.Fault, s.Offline, s.Unknown);
             HeadlineStatus = Badges[0].Status;
         }
     }
 
-    public static IReadOnlyList<StatusBadge> BuildBadges(ZoneStatusSummary s)
+    private void UpdateIssues()
+    {
+        _issuesConfig = Config;
+        Issues = ZoneIssues.Build(Config, Cells);
+        Callouts = ZoneIssues.BuildCallouts(Config, Cells);
+
+        double hottest = double.MinValue;
+        var status = DetectorStatus.Normal;
+        foreach (var cell in Cells)
+        {
+            if (cell.DeviceOffline || cell.Temperature is not double t || t <= hottest) continue;
+            if (cell.Status is not (DetectorStatus.Normal or DetectorStatus.Warning or DetectorStatus.Alarm)) continue;
+            hottest = t;
+            status = cell.Status == DetectorStatus.Alarm && !cell.Cause.HasFlag(DetectorCause.HighTemperature) ? DetectorStatus.Normal : cell.Status;
+        }
+        HottestStatus = status;
+    }
+
+    public static IReadOnlyList<StatusBadge> BuildBadges(int normal, int warning, int alarm, int fault, int offline, int unknown)
     {
         var badges = new List<StatusBadge>(5);
-        Add(DetectorStatus.Alarm, s.Alarm);
-        Add(DetectorStatus.Warning, s.Warning);
-        Add(DetectorStatus.Fault, s.Fault);
-        Add(DetectorStatus.Offline, s.Offline);
-        Add(DetectorStatus.Unknown, s.Unknown);
+        Add(DetectorStatus.Alarm, alarm);
+        Add(DetectorStatus.Warning, warning);
+        Add(DetectorStatus.Fault, fault);
+        Add(DetectorStatus.Offline, offline);
+        Add(DetectorStatus.Unknown, unknown);
 
         if (badges.Count == 0)
         {
-            badges.Add(new StatusBadge(DetectorStatus.Normal, s.Normal, StatusNames.Of(DetectorStatus.Normal)));
+            badges.Add(new StatusBadge(DetectorStatus.Normal, normal, StatusNames.Of(DetectorStatus.Normal)));
         }
-        else if (badges.Count == 1 && badges[0].Status == DetectorStatus.Unknown && s.Unknown == s.Total)
+        else if (badges.Count == 1 && badges[0].Status == DetectorStatus.Unknown && normal == 0)
         {
             badges[0] = badges[0] with { Text = StatusNames.Of(DetectorStatus.Unknown) }; // 아직 아무것도 못 받음
         }
@@ -186,6 +222,14 @@ public sealed partial class ZoneMonitorViewModel : ObservableObject
         {
             if (count > 0) badges.Add(new StatusBadge(status, count, $"{StatusNames.Of(status)} {count:N0}"));
         }
+    }
+
+    /// <summary>칸에 마우스를 올렸을 때의 설명 (예: "85연 3단 · 28.4℃ · 정상"). 두절 칸의 오래된 온도는 쓰지 않는다.</summary>
+    public static string CellText(DetectorCellView cell)
+    {
+        string temperature = cell.Temperature is double t && cell.Status is not (DetectorStatus.Offline or DetectorStatus.Unknown) ? $" · {TemperatureText(t)}" : "";
+        string stale = cell.DeviceOffline && cell.Status != DetectorStatus.Offline ? " · 통신 두절" : "";
+        return $"{cell.Bay}연 {cell.Level}단{temperature} · {StatusNames.Of(cell.Status)}{stale}";
     }
 
     public static string TemperatureText(double? value) => value is double t ? $"{t:0.0}℃" : "-";

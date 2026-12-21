@@ -1,9 +1,10 @@
-﻿<UserControl x:Class="FireDetectionTemplate.Views.OverviewView"
+<UserControl x:Class="FireDetectionTemplate.Views.OverviewView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:FireDetectionTemplate.Views.Controls"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:monitoring="clr-namespace:FireDetectionTemplate.ViewModels.Monitoring"
              xmlns:vm="clr-namespace:FireDetectionTemplate.ViewModels"
              d:DataContext="{d:DesignInstance Type=vm:OverviewViewModel}"
              d:DesignHeight="900"
@@ -12,8 +13,7 @@
 
     <UserControl.Resources>
         <!-- 상태판은 구역 상세를 열지 않았을 때만 -->
-        <Style x:Key="BoardVisibilityStyle" TargetType="FrameworkElement">
-            <Setter Property="Visibility" Value="Visible" />
+        <Style x:Key="BoardVisibilityStyle" TargetType="Grid">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsDetailOpen}" Value="True">
                     <Setter Property="Visibility" Value="Collapsed" />
@@ -31,235 +31,474 @@
                     VerticalAlignment="Center"
                     Visibility="{Binding Board.IsEmpty, Converter={StaticResource BoolToVis}}">
             <TextBlock HorizontalAlignment="Center"
+                       FontSize="24"
                        Style="{StaticResource CardTitleStyle}"
                        Text="감시 구역이 없습니다" />
-            <TextBlock Margin="0,8,0,0"
+            <TextBlock Margin="0,10,0,0"
                        HorizontalAlignment="Center"
+                       FontSize="16"
                        Foreground="{StaticResource TextSecondaryBrush}"
                        Text="설정 화면에서 통신 채널과 구역을 추가하면 이곳에 감지기 상태가 표시됩니다." />
         </StackPanel>
 
-        <!-- ============ 상태판: 구역 카드 ============ -->
-        <ScrollViewer Padding="24,24,8,8"
-                      HorizontalScrollBarVisibility="Disabled"
-                      Style="{StaticResource BoardVisibilityStyle}"
-                      VerticalScrollBarVisibility="Auto">
-            <ItemsControl Focusable="False" ItemsSource="{Binding Board.Zones}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel Orientation="Horizontal" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Button Width="580"
-                                Command="{Binding DataContext.OpenZoneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                CommandParameter="{Binding}"
-                                Style="{StaticResource ZoneCardButtonStyle}"
-                                ToolTip="누르면 구역 상세를 엽니다">
-                            <StackPanel>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock VerticalAlignment="Center"
-                                               Style="{StaticResource CardTitleStyle}"
-                                               Text="{Binding Name}"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <ItemsControl Grid.Column="1"
-                                                  Margin="8,0,-6,0"
-                                                  ItemsSource="{Binding Badges}"
-                                                  Style="{StaticResource StatusBadgeListStyle}" />
-                                </Grid>
+        <!-- ============ 상태판 ============ -->
+        <Grid Margin="28,20,28,24" Style="{StaticResource BoardVisibilityStyle}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3.2*" />
+                <ColumnDefinition Width="24" />
+                <ColumnDefinition Width="*"
+                                  MinWidth="320"
+                                  MaxWidth="400" />
+            </Grid.ColumnDefinitions>
 
-                                <controls:ZoneGridControl Margin="0,14,0,12"
-                                                          HorizontalAlignment="Left"
-                                                          IsHitTestVisible="False"
-                                                          MaxCellSize="12"
-                                                          MinCellSize="2"
-                                                          RenderVersion="{Binding RenderVersion}"
-                                                          Zone="{Binding}" />
+            <DockPanel>
+                <!-- 전체 현황 -->
+                <WrapPanel Margin="0,0,0,14" DockPanel.Dock="Top">
+                    <TextBlock Margin="0,0,40,5"
+                               VerticalAlignment="Bottom"
+                               FontSize="21"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               Text="{Binding Board.DetectorCountText}" />
+                    <ItemsControl Focusable="False" ItemsSource="{Binding Board.Totals}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type monitoring:StatusTotal}">
+                                <StackPanel Margin="0,0,36,0" Orientation="Horizontal">
+                                    <TextBlock Margin="0,0,10,6"
+                                               VerticalAlignment="Bottom"
+                                               FontSize="16"
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               Text="{Binding Name}" />
+                                    <TextBlock Style="{StaticResource StatusTotalTextStyle}" Text="{Binding Count, StringFormat={}{0:N0}}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </WrapPanel>
 
-                                <TextBlock FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}">
-                                    <Run Text="평균" />
-                                    <Run FontWeight="SemiBold" Text="{Binding AverageText, Mode=OneWay}" />
-                                    <Run Text="  ·  최고" />
-                                    <Run FontWeight="SemiBold" Text="{Binding MaxText, Mode=OneWay}" />
-                                    <Run Text="  ·  " />
-                                    <Run Text="{Binding BayCount, Mode=OneWay}" /><Run Text="연 × " /><Run Text="{Binding LevelCount, Mode=OneWay}" /><Run Text="단, 감지기 " /><Run Text="{Binding DetectorCount, Mode=OneWay, StringFormat={}{0:N0}}" /><Run Text="개" />
-                                </TextBlock>
-                            </StackPanel>
-                        </Button>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </ScrollViewer>
+                <!-- 구역 카드 -->
+                <ScrollViewer x:Name="CardScroll"
+                              Focusable="False"
+                              HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollBarVisibility="Auto">
+                    <ItemsControl Focusable="False" ItemsSource="{Binding Board.Zones}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <controls:ZoneCardPanel ViewportHeight="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Command="{Binding DataContext.OpenZoneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}"
+                                        Style="{StaticResource ZoneCardButtonStyle}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="152" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <DockPanel Margin="0,0,16,0">
+                                            <StackPanel DockPanel.Dock="Bottom">
+                                                <TextBlock FontSize="14"
+                                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                                           Text="최고 온도" />
+                                                <TextBlock FontSize="32"
+                                                           Style="{StaticResource MaxTemperatureTextStyle}"
+                                                           Text="{Binding MaxText}" />
+                                                <TextBlock FontSize="14"
+                                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                                           Text="{Binding AverageText, StringFormat=평균 {0}}" />
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <TextBlock FontSize="23"
+                                                           FontWeight="Bold"
+                                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                                           Text="{Binding Name}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding Name}" />
+                                                <ItemsControl Margin="0,8,0,0"
+                                                              ItemsSource="{Binding Badges}"
+                                                              Style="{StaticResource StatusBadgeListStyle}" />
+                                            </StackPanel>
+                                        </DockPanel>
+
+                                        <!-- 구역이 하나면 바로 칸별 온도를 보여 주고, 칸을 누르면 그 칸의 상세로 간다 -->
+                                        <controls:ZoneGridControl Grid.Column="1"
+                                                                  HorizontalAlignment="Left"
+                                                                  VerticalAlignment="Center"
+                                                                  CellCommand="{Binding DataContext.OpenCellCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                  RenderVersion="{Binding RenderVersion}"
+                                                                  ShowDetails="{Binding DataContext.Board.IsSingleZone, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                  Zone="{Binding}" />
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+
+            <!-- 확인할 곳 -->
+            <Border Grid.Column="2"
+                    Padding="0"
+                    Style="{StaticResource CardBorderStyle}">
+                <DockPanel>
+                    <TextBlock Margin="20,18,20,14"
+                               DockPanel.Dock="Top"
+                               FontSize="20"
+                               Style="{StaticResource CardTitleStyle}"
+                               Text="{Binding Board.IssueTitle}" />
+                    <Border Padding="20,14"
+                            BorderBrush="{StaticResource BorderSubtleBrush}"
+                            BorderThickness="0,1,0,0"
+                            DockPanel.Dock="Bottom">
+                        <TextBlock FontSize="14"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Text="급한 순서입니다. 누르면 그 칸으로 이동합니다."
+                                   TextWrapping="Wrap" />
+                    </Border>
+                    <Grid>
+                        <TextBlock Margin="20,4"
+                                   FontSize="16"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Text="{Binding Board.IssueEmptyText}"
+                                   TextWrapping="Wrap" />
+                        <ListBox ItemsSource="{Binding Board.Issues}" Style="{StaticResource IssueListStyle}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate DataType="{x:Type monitoring:IssueRow}">
+                                    <Button Command="{Binding DataContext.OpenIssueCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"
+                                            Style="{StaticResource IssueRowButtonStyle}">
+                                        <DockPanel>
+                                            <Border Margin="0,0,14,0" Style="{StaticResource IssueKindBorderStyle}">
+                                                <TextBlock HorizontalAlignment="Center"
+                                                           FontSize="15"
+                                                           FontWeight="Bold"
+                                                           Text="{Binding Status, Converter={StaticResource StatusName}}" />
+                                            </Border>
+                                            <TextBlock Margin="10,0,0,0"
+                                                       VerticalAlignment="Center"
+                                                       DockPanel.Dock="Right"
+                                                       FontSize="19"
+                                                       Style="{StaticResource StatusValueTextStyle}"
+                                                       Text="{Binding Issue.ValueText}" />
+                                            <StackPanel>
+                                                <TextBlock FontSize="17"
+                                                           FontWeight="Bold"
+                                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                                           Text="{Binding Title}"
+                                                           TextWrapping="Wrap" />
+                                                <TextBlock Margin="0,2,0,0"
+                                                           FontSize="14"
+                                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                                           Text="{Binding SubText}"
+                                                           TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+                </DockPanel>
+            </Border>
+        </Grid>
 
         <!-- ============ 구역 상세 ============ -->
-        <Grid Margin="24"
-              Visibility="{Binding IsDetailOpen, Converter={StaticResource BoolToVis}}">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
+        <Grid Margin="28,24" Visibility="{Binding IsDetailOpen, Converter={StaticResource BoolToVis}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="220" />
+                <ColumnDefinition Width="20" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="20" />
+                <ColumnDefinition Width="320" />
+            </Grid.ColumnDefinitions>
 
-            <!-- 위쪽: 상태판으로 / 구역 탭 / 범례 -->
-            <Grid Margin="0,0,0,16">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <Button Command="{Binding ShowBoardCommand}"
-                        Content="← 상태판"
+            <!-- 구역 목록 -->
+            <DockPanel>
+                <Button Margin="0,0,0,12"
+                        Command="{Binding ShowBoardCommand}"
+                        Content="← 전체 구역"
+                        DockPanel.Dock="Top"
                         Style="{StaticResource SecondaryButtonStyle}" />
-
-                <ListBox Grid.Column="1"
-                         Margin="16,0"
-                         VerticalAlignment="Center"
-                         ItemsSource="{Binding Board.Zones}"
+                <ListBox ItemsSource="{Binding Board.Zones}"
                          SelectedItem="{Binding TabZone}"
-                         Style="{StaticResource ZoneTabListStyle}">
+                         Style="{StaticResource ZoneNavListStyle}">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <StackPanel Orientation="Horizontal">
-                                <Ellipse Margin="0,0,7,0"
-                                         VerticalAlignment="Center"
-                                         Style="{StaticResource HeadlineDotStyle}" />
+                            <DockPanel>
+                                <ItemsControl MaxWidth="96"
+                                              Margin="8,0,0,0"
+                                              VerticalAlignment="Center"
+                                              DockPanel.Dock="Right"
+                                              ItemsSource="{Binding Badges}"
+                                              Style="{StaticResource StatusBadgeListStyle}" />
                                 <TextBlock VerticalAlignment="Center"
-                                           FontSize="13"
-                                           FontWeight="SemiBold"
+                                           FontSize="17"
+                                           FontWeight="Bold"
                                            Foreground="{StaticResource TextPrimaryBrush}"
-                                           Text="{Binding Name}" />
-                            </StackPanel>
+                                           Text="{Binding Name}"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding Name}" />
+                            </DockPanel>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
+            </DockPanel>
 
-                <!-- 범례 -->
-                <StackPanel Grid.Column="2"
-                            VerticalAlignment="Center"
-                            Orientation="Horizontal">
-                    <StackPanel.Resources>
-                        <Style BasedOn="{StaticResource LegendSwatchStyle}" TargetType="Border" />
-                        <Style TargetType="TextBlock">
-                            <Setter Property="FontSize" Value="12.5" />
-                            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
-                            <Setter Property="VerticalAlignment" Value="Center" />
-                        </Style>
-                    </StackPanel.Resources>
-                    <Border Background="{StaticResource DetectorNormalBrush}" />
-                    <TextBlock Text="정상" />
-                    <Border Background="{StaticResource DetectorWarningBrush}" />
-                    <TextBlock Text="주의" />
-                    <Border Background="{StaticResource DetectorAlarmBrush}" />
-                    <TextBlock Text="화재" />
-                    <Border Background="{StaticResource DetectorFaultBrush}" />
-                    <TextBlock Text="고장" />
-                    <Border Background="{StaticResource DetectorOfflineBrush}" />
-                    <TextBlock Text="두절" />
-                    <Border Background="{StaticResource SubtleSurfaceBrush}"
-                            BorderBrush="{StaticResource BorderDefaultBrush}"
-                            BorderThickness="1" />
-                    <TextBlock Text="수신 전" />
-                </StackPanel>
-            </Grid>
-
-            <Grid Grid.Row="1">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="300" />
-                </Grid.ColumnDefinitions>
-
-                <!-- 격자 카드 -->
-                <Border Margin="0,0,16,0" Style="{StaticResource CardBorderStyle}">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-
-                        <Grid Margin="0,0,0,14">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock VerticalAlignment="Center"
-                                       Style="{StaticResource CardTitleStyle}"
-                                       Text="{Binding DetailZone.Name}" />
-                            <ItemsControl Grid.Column="1"
-                                          Margin="14,0,0,0"
-                                          ItemsSource="{Binding DetailZone.Badges}"
-                                          Style="{StaticResource StatusBadgeListStyle}" />
-                            <TextBlock Grid.Column="2"
-                                       VerticalAlignment="Center"
-                                       FontSize="12.5"
-                                       Foreground="{StaticResource TextSecondaryBrush}">
-                                <Run Text="평균" />
-                                <Run FontWeight="SemiBold" Text="{Binding DetailZone.AverageText, Mode=OneWay}" />
-                                <Run Text="  ·  최고" />
-                                <Run FontWeight="SemiBold" Text="{Binding DetailZone.MaxText, Mode=OneWay}" />
-                                <Run Text="  ·  " />
+            <!-- 격자 -->
+            <Border Grid.Column="2"
+                    Padding="24,20"
+                    Style="{StaticResource CardBorderStyle}">
+                <DockPanel>
+                    <WrapPanel Margin="0,0,0,8" DockPanel.Dock="Top">
+                        <WrapPanel.Resources>
+                            <Style x:Key="FigureLabelStyle" TargetType="TextBlock">
+                                <Setter Property="Margin" Value="0,0,8,3" />
+                                <Setter Property="VerticalAlignment" Value="Bottom" />
+                                <Setter Property="FontSize" Value="15" />
+                                <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                            </Style>
+                            <Style x:Key="FigureValueStyle" TargetType="TextBlock">
+                                <Setter Property="VerticalAlignment" Value="Bottom" />
+                                <Setter Property="FontSize" Value="24" />
+                                <Setter Property="FontWeight" Value="Bold" />
+                                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                            </Style>
+                            <!-- 이름과 값이 따로 줄바꿈되지 않게 묶음 -->
+                            <Style x:Key="FigureStyle" TargetType="StackPanel">
+                                <Setter Property="Margin" Value="0,0,28,8" />
+                                <Setter Property="VerticalAlignment" Value="Bottom" />
+                                <Setter Property="Orientation" Value="Horizontal" />
+                            </Style>
+                            <Style x:Key="GotoBoxStyle"
+                                   BasedOn="{StaticResource ModernTextBoxStyle}"
+                                   TargetType="TextBox">
+                                <Setter Property="Width" Value="64" />
+                                <Setter Property="MaxLength" Value="3" />
+                            </Style>
+                            <Style x:Key="GotoTextStyle" TargetType="TextBlock">
+                                <Setter Property="Margin" Value="6,0,12,0" />
+                                <Setter Property="VerticalAlignment" Value="Center" />
+                                <Setter Property="FontSize" Value="15" />
+                                <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                            </Style>
+                        </WrapPanel.Resources>
+                        <TextBlock Margin="0,0,28,8"
+                                   FontSize="30"
+                                   FontWeight="Bold"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   Text="{Binding DetailZone.Name}" />
+                        <StackPanel Style="{StaticResource FigureStyle}">
+                            <TextBlock Style="{StaticResource FigureLabelStyle}" Text="최고" />
+                            <TextBlock VerticalAlignment="Bottom"
+                                       DataContext="{Binding DetailZone}"
+                                       FontSize="24"
+                                       Style="{StaticResource MaxTemperatureTextStyle}"
+                                       Text="{Binding MaxText}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource FigureStyle}">
+                            <TextBlock Style="{StaticResource FigureLabelStyle}" Text="평균" />
+                            <TextBlock Style="{StaticResource FigureValueStyle}" Text="{Binding DetailZone.AverageText}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource FigureStyle}">
+                            <TextBlock Style="{StaticResource FigureLabelStyle}" Text="감지기" />
+                            <TextBlock Style="{StaticResource FigureValueStyle}" Text="{Binding DetailZone.DetectorCount, StringFormat={}{0:N0}개}" />
+                            <TextBlock Margin="12,0,0,3" Style="{StaticResource FigureLabelStyle}">
                                 <Run Text="{Binding DetailZone.BayCount, Mode=OneWay}" /><Run Text="연 × " /><Run Text="{Binding DetailZone.LevelCount, Mode=OneWay}" /><Run Text="단" />
                             </TextBlock>
-                        </Grid>
-
-                        <ScrollViewer x:Name="GridScroll"
-                                      Grid.Row="1"
-                                      HorizontalScrollBarVisibility="Auto"
-                                      VerticalScrollBarVisibility="Disabled">
-                            <controls:ZoneGridControl HorizontalAlignment="Left"
-                                                      VerticalAlignment="Top"
-                                                      Cursor="Hand"
-                                                      MaxCellSize="56"
-                                                      MinCellSize="14"
-                                                      RenderVersion="{Binding DetailZone.RenderVersion}"
-                                                      SelectedIndex="{Binding SelectedIndex}"
-                                                      ShowDetails="True"
-                                                      ViewportWidth="{Binding ViewportWidth, ElementName=GridScroll}"
-                                                      Zone="{Binding DetailZone}" />
-                        </ScrollViewer>
-                    </Grid>
-                </Border>
-
-                <!-- 선택한 칸 -->
-                <Border Grid.Column="1" Style="{StaticResource CardBorderStyle}">
-                    <Grid>
-                        <TextBlock HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   Foreground="{StaticResource TextMutedBrush}"
-                                   Text="칸을 누르면 상세 정보가 나옵니다"
-                                   Visibility="{Binding SelectedCell, Converter={StaticResource NullToVis}, ConverterParameter=Invert}" />
-
-                        <StackPanel Visibility="{Binding SelectedCell, Converter={StaticResource NullToVis}}">
-                            <TextBlock Style="{StaticResource CardTitleStyle}" Text="{Binding SelectedCell.Title}" />
-
-                            <TextBlock Style="{StaticResource DetailLabelStyle}" Text="상태" />
-                            <TextBlock Style="{StaticResource DetailValueStyle}" Text="{Binding SelectedCell.StatusText}" />
-
-                            <TextBlock Style="{StaticResource DetailLabelStyle}" Text="원인" />
-                            <TextBlock Style="{StaticResource DetailValueStyle}" Text="{Binding SelectedCell.CauseText}" />
-
-                            <TextBlock Style="{StaticResource DetailLabelStyle}" Text="온도" />
-                            <TextBlock Style="{StaticResource DetailValueStyle}" Text="{Binding SelectedCell.TemperatureText}" />
-
-                            <TextBlock Style="{StaticResource DetailLabelStyle}" Text="마지막 수신" />
-                            <TextBlock Style="{StaticResource DetailValueStyle}" Text="{Binding SelectedCell.LastReceivedText}" />
-
-                            <TextBlock Style="{StaticResource DetailLabelStyle}" Text="담당 장비" />
-                            <TextBlock Style="{StaticResource DetailValueStyle}" Text="{Binding SelectedCell.DeviceText}" />
-
-                            <Button Margin="0,20,0,0"
-                                    Command="{Binding ShowTrendCommand}"
-                                    Content="온도 추이 보기"
-                                    Style="{StaticResource SecondaryButtonStyle}" />
                         </StackPanel>
-                    </Grid>
-                </Border>
-            </Grid>
+
+                        <!-- 위치 찾기: 연·단 입력 후 Enter -->
+                        <StackPanel Margin="0,0,0,8" Orientation="Horizontal">
+                            <TextBlock Margin="0,0,10,0"
+                                       Style="{StaticResource GotoTextStyle}"
+                                       Text="위치 찾기" />
+                            <TextBox AutomationProperties.Name="찾을 연"
+                                     Style="{StaticResource GotoBoxStyle}"
+                                     Text="{Binding GotoBay, UpdateSourceTrigger=PropertyChanged}">
+                                <TextBox.InputBindings>
+                                    <KeyBinding Key="Enter" Command="{Binding GotoCellCommand}" />
+                                </TextBox.InputBindings>
+                            </TextBox>
+                            <TextBlock Style="{StaticResource GotoTextStyle}" Text="연" />
+                            <TextBox AutomationProperties.Name="찾을 단"
+                                     Style="{StaticResource GotoBoxStyle}"
+                                     Text="{Binding GotoLevel, UpdateSourceTrigger=PropertyChanged}">
+                                <TextBox.InputBindings>
+                                    <KeyBinding Key="Enter" Command="{Binding GotoCellCommand}" />
+                                </TextBox.InputBindings>
+                            </TextBox>
+                            <TextBlock Style="{StaticResource GotoTextStyle}" Text="단" />
+                            <Button Command="{Binding GotoCellCommand}"
+                                    Content="찾기"
+                                    Style="{StaticResource SecondaryButtonStyle}" />
+                            <TextBlock Margin="12,0,0,0"
+                                       Foreground="{StaticResource DangerFgBrush}"
+                                       Style="{StaticResource GotoTextStyle}"
+                                       Text="{Binding GotoError}" />
+                        </StackPanel>
+                    </WrapPanel>
+
+                    <!-- 범례 -->
+                    <WrapPanel Margin="0,14,0,0" DockPanel.Dock="Bottom">
+                        <WrapPanel.Resources>
+                            <Style BasedOn="{StaticResource LegendSwatchStyle}" TargetType="Border" />
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Margin" Value="0,0,22,0" />
+                                <Setter Property="FontSize" Value="14" />
+                                <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                <Setter Property="VerticalAlignment" Value="Center" />
+                            </Style>
+                        </WrapPanel.Resources>
+                        <Border Background="{StaticResource DetectorNormalBrush}" />
+                        <TextBlock Text="정상" />
+                        <Border Background="{StaticResource DetectorWarningBrush}" />
+                        <TextBlock Text="주의" />
+                        <Border Background="{StaticResource DetectorAlarmBrush}" />
+                        <TextBlock Text="화재" />
+                        <Border Background="{StaticResource DetectorFaultBrush}" />
+                        <TextBlock Text="고장" />
+                        <Border Background="{StaticResource DetectorOfflineBrush}" />
+                        <TextBlock Text="두절" />
+                        <Border Background="{StaticResource SubtleSurfaceBrush}"
+                                BorderBrush="{StaticResource BorderDefaultBrush}"
+                                BorderThickness="1" />
+                        <TextBlock Text="수신 전" />
+                    </WrapPanel>
+
+                    <ScrollViewer x:Name="GridScroll"
+                                  Focusable="False"
+                                  HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Auto">
+                        <controls:ZoneGridControl HorizontalAlignment="Left"
+                                                  VerticalAlignment="Top"
+                                                  Cursor="Hand"
+                                                  MinCellSize="14"
+                                                  RenderVersion="{Binding DetailZone.RenderVersion}"
+                                                  SelectedIndex="{Binding SelectedIndex}"
+                                                  ShowDetails="True"
+                                                  ViewportHeight="{Binding ViewportHeight, ElementName=GridScroll}"
+                                                  ViewportWidth="{Binding ViewportWidth, ElementName=GridScroll}"
+                                                  Zone="{Binding DetailZone}" />
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <!-- 선택한 칸 + 이 구역의 확인할 곳 -->
+            <Border Grid.Column="4"
+                    Padding="0"
+                    Style="{StaticResource CardBorderStyle}">
+                <DockPanel>
+                    <TextBlock Margin="22,24"
+                               DockPanel.Dock="Top"
+                               FontSize="16"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               Text="칸을 누르면 감지기 정보가 나옵니다."
+                               TextWrapping="Wrap"
+                               Visibility="{Binding SelectedCell, Converter={StaticResource NullToVis}, ConverterParameter=Invert}" />
+
+                    <StackPanel DockPanel.Dock="Top" Visibility="{Binding SelectedCell, Converter={StaticResource NullToVis}}">
+                        <Border DataContext="{Binding SelectedCell}" Style="{StaticResource SelectedCellHeaderStyle}">
+                            <StackPanel>
+                                <TextBlock FontSize="16"
+                                           Style="{StaticResource StatusValueTextStyle}"
+                                           Text="{Binding StatusText}" />
+                                <TextBlock Margin="0,2,0,6"
+                                           FontSize="24"
+                                           FontWeight="Bold"
+                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                           Text="{Binding Title}" />
+                                <TextBlock FontSize="48"
+                                           Style="{StaticResource StatusValueTextStyle}"
+                                           Text="{Binding TemperatureText}" />
+                                <TextBlock Margin="0,4,0,0"
+                                           FontSize="15"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           Text="{Binding DeltaText}" />
+                            </StackPanel>
+                        </Border>
+                        <Grid Margin="22,18,22,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="96" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Style="{StaticResource DetailLabelStyle}" Text="원인" />
+                            <TextBlock Grid.Column="1"
+                                       Style="{StaticResource DetailValueStyle}"
+                                       Text="{Binding SelectedCell.CauseText}" />
+                            <TextBlock Grid.Row="1"
+                                       Style="{StaticResource DetailLabelStyle}"
+                                       Text="마지막 수신" />
+                            <TextBlock Grid.Row="1"
+                                       Grid.Column="1"
+                                       Style="{StaticResource DetailValueStyle}"
+                                       Text="{Binding SelectedCell.LastReceivedText}" />
+                            <TextBlock Grid.Row="2"
+                                       Style="{StaticResource DetailLabelStyle}"
+                                       Text="담당 장비" />
+                            <TextBlock Grid.Row="2"
+                                       Grid.Column="1"
+                                       Style="{StaticResource DetailValueStyle}"
+                                       Text="{Binding SelectedCell.DeviceText}" />
+                        </Grid>
+                        <Button Height="46"
+                                Margin="22,0,22,20"
+                                Command="{Binding ShowTrendCommand}"
+                                Content="온도 추이 보기"
+                                Style="{StaticResource PrimaryButtonStyle}" />
+                    </StackPanel>
+
+                    <Border Padding="22,14,22,12"
+                            BorderBrush="{StaticResource BorderSubtleBrush}"
+                            BorderThickness="0,1,0,0"
+                            DockPanel.Dock="Top">
+                        <TextBlock FontSize="16"
+                                   FontWeight="Bold"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   Text="{Binding DetailIssueTitle}"
+                                   TextWrapping="Wrap" />
+                    </Border>
+                    <ListBox ItemsSource="{Binding DetailIssues}" Style="{StaticResource IssueListStyle}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type monitoring:IssueRow}">
+                                <Button Command="{Binding DataContext.OpenIssueCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}"
+                                        Style="{StaticResource IssueRowButtonStyle}">
+                                    <DockPanel>
+                                        <TextBlock Margin="10,0,0,0"
+                                                   VerticalAlignment="Center"
+                                                   DockPanel.Dock="Right"
+                                                   FontSize="17"
+                                                   Style="{StaticResource StatusValueTextStyle}"
+                                                   Text="{Binding Issue.ValueText}" />
+                                        <StackPanel>
+                                            <TextBlock FontSize="16"
+                                                       FontWeight="Bold"
+                                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                                       Text="{Binding Issue.Place}" />
+                                            <TextBlock Margin="0,2,0,0"
+                                                       FontSize="14"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       Text="{Binding SubText}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
         </Grid>
     </Grid>
 </UserControl>

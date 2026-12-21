@@ -1,4 +1,5 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+﻿using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FireDetectionTemplate.Models;
 using FireDetectionTemplate.Services.Dialogs;
@@ -14,6 +15,8 @@ namespace FireDetectionTemplate.ViewModels;
 /// </summary>
 public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
+    private static readonly CultureInfo s_korean = CultureInfo.GetCultureInfo("ko-KR");
+
     private readonly IDialogService _dialogService;
     private readonly IPasswordPromptService _passwordPrompt;
     private readonly TimeProvider _timeProvider;
@@ -27,7 +30,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public INavigationService Navigation { get; }
 
-    /// <summary>상단 구역 상태 요약 (어느 화면에서나 표시)</summary>
+    /// <summary>구역 목록과 전체 현황 (조회·설정 화면에서도 상단에 전체 상태 수를 표시)</summary>
     public MonitoringBoardViewModel Board { get; }
 
     /// <summary>화재 경보 팝업·상단 알림 (모든 화면 위)</summary>
@@ -95,16 +98,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>상단 요약의 구역 칩: 상태판으로 가서 그 구역 상세를 엽니다.</summary>
+    /// <summary>조회·설정 화면 상단의 전체 상태 표시: 상태판으로 갑니다.</summary>
     [RelayCommand]
-    private async Task OpenZoneAsync(ZoneMonitorViewModel? zone)
-    {
-        if (zone == null) return;
-        if (_selectedPage == AppPage.Overview || await RequestNavigateAsync(AppPage.Overview))
-        {
-            _overview.OpenZone(zone);
-        }
-    }
+    private void ShowOverview() => SelectedPage = AppPage.Overview;
 
     /// <summary>경보 목록의 구역 보기: 상태판으로 가서 그 칸을 선택합니다.</summary>
     private async void OnAlarmZoneRequested(object? sender, ZoneRequestedEventArgs e)
@@ -228,7 +224,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         var now = _timeProvider.GetLocalNow();
         CurrentTimeText = now.ToString("HH:mm:ss");
-        CurrentDateText = now.ToString("yyyy-MM-dd (ddd)");
+        CurrentDateText = now.ToString("M월 d일 dddd", s_korean);
     }
 
     public void Dispose() => _clockTimer.Dispose();

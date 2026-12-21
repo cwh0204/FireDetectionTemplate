@@ -1,4 +1,5 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FireDetectionTemplate.Models.Configuration;
 using FireDetectionTemplate.Models.Monitoring;
@@ -17,7 +18,8 @@ public sealed record SelectedCellInfo(
     string TemperatureText,
     string LastReceivedText,
     string DeviceText,
-    bool DeviceOffline);
+    bool DeviceOffline,
+    string DeltaText);
 
 /// <summary>
 /// 전체 상태판과 구역 상세 화면입니다. 감시 상태를 계속 유지해야 하므로 Singleton으로 등록합니다.
@@ -69,8 +71,75 @@ public sealed partial class OverviewViewModel : ObservableObject
     public void OpenZone(ZoneMonitorViewModel? zone)
     {
         if (zone == null) return;
-        if (!ReferenceEquals(zone, DetailZone)) SelectedIndex = -1;
+        if (ReferenceEquals(zone, DetailZone)) return;
+
+        SelectedIndex = -1;
         DetailZone = zone;
+        GotoError = "";
+        UpdateDetailIssues();
+        if (zone.Issues.Count > 0) SelectedIndex = zone.Issues[0].CellIndex; // 가장 급한 칸부터 보여 준다
+    }
+
+    /// <summary>보고 있는 구역의 확인할 곳</summary>
+    public ObservableCollection<IssueRow> DetailIssues { get; } = [];
+
+    [ObservableProperty]
+    private string _detailIssueTitle = "";
+
+    /// <summary>확인할 곳 목록에서 한 줄을 누름: 그 구역 상세를 열고 칸을 선택합니다.</summary>
+    [RelayCommand]
+    public void OpenIssue(IssueRow? row)
+    {
+        if (row != null && Board.Find(row.Issue.ZoneId) is { } zone) OpenCell(new ZoneCell(zone, row.Issue.CellIndex));
+    }
+
+    /// <summary>구역 상세를 열고 칸을 선택합니다 (구역이 하나일 때 상태판의 칸 클릭).</summary>
+    [RelayCommand]
+    public void OpenCell(ZoneCell? cell)
+    {
+        if (cell == null) return;
+        OpenZone(cell.Zone);
+        if (cell.Index >= 0 && cell.Index < cell.Zone.Cells.Length) SelectedIndex = cell.Index;
+    }
+
+    /// <summary>위치 찾기: 연 번호 입력</summary>
+    [ObservableProperty]
+    private string _gotoBay = "";
+
+    /// <summary>위치 찾기: 단 번호 입력</summary>
+    [ObservableProperty]
+    private string _gotoLevel = "";
+
+    /// <summary>위치 찾기 입력이 잘못됐을 때의 안내 (없으면 빈 문자열)</summary>
+    [ObservableProperty]
+    private string _gotoError = "";
+
+    /// <summary>입력한 연·단의 칸을 선택합니다.</summary>
+    [RelayCommand]
+    public void GotoCell()
+    {
+        if (DetailZone is not { } zone) return;
+        if (int.TryParse(GotoBay, out int bay) && int.TryParse(GotoLevel, out int level)
+            && bay >= 1 && bay <= zone.BayCount && level >= 0 && level < zone.LevelCount)
+        {
+            GotoError = "";
+            SelectedIndex = zone.IndexOf(bay, level);
+        }
+        else
+        {
+            GotoError = $"1~{zone.BayCount}연, 0~{zone.LevelCount - 1}단";
+        }
+    }
+
+    partial void OnGotoBayChanged(string value) => GotoError = "";
+
+    partial void OnGotoLevelChanged(string value) => GotoError = "";
+
+    private void UpdateDetailIssues()
+    {
+        IReadOnlyList<IssueRow> rows = DetailZone is { } zone ? [.. Board.Issues.Where(r => r.Issue.ZoneId == zone.ZoneId)] : [];
+        IssueRow.Sync(DetailIssues, rows);
+        DetailIssueTitle = rows.Count == 0 ? "이 구역에는 확인할 곳이 없습니다" : $"이 구역에서 확인할 곳 {rows.Count:N0}건";
     }
 
     /// <summary>구역 상세를 열고 칸을 선택합니다 (경보 목록의 "구역 보기").</summary>
@@ -117,6 +186,7 @@ public sealed partial class OverviewViewModel : ObservableObject
 
         if (DetailZone != null && SelectedIndex >= DetailZone.Cells.Length) SelectedIndex = -1; // 구역 크기가 줄어듦
         UpdateSelectedCell();
+        UpdateDetailIssues();
         if (DetailZone != null) OnPropertyChanged(nameof(TabZone)); // 구역 목록을 다시 만든 뒤 탭 선택 되살리기
     }
 
@@ -129,12 +199,20 @@ public sealed partial class OverviewViewModel : ObservableObject
             return;
         }
 
-        var info = Describe(zone.Config, zone.Cells[SelectedIndex], _timeProvider.GetUtcNow());
+        var info = Describe(zone.Config, zone.Cells[SelectedIndex], _timeProvider.GetUtcNow(), zone.Average);
         if (info != SelectedCell) SelectedCell = info;
     }
 
-    public static SelectedCellInfo Describe(ZoneConfig zone, DetectorCellView cell, DateTimeOffset now)
+    public static SelectedCellInfo Describe(ZoneConfig zone, DetectorCellView cell, DateTimeOffset now, double? average = null)
     {
+        string delta = "";
+        if (cell.Temperature is double t && average is double mean
+            && cell.Status is (DetectorStatus.Normal or DetectorStatus.Warning or DetectorStatus.Alarm))
+        {
+            double diff = Math.Round(t - mean, 1);
+            delta = diff == 0 ? "구역 평균과 같음" : $"구역 평균보다 {Math.Abs(diff):0.0}℃ {(diff > 0 ? "높음" : "낮음")}";
+        }
+
         string cause = cell.Cause == DetectorCause.None ? "-" : MonitoringEventLogger.CauseText(cell.Cause);
         string temperature = ZoneMonitorViewModel.TemperatureText(cell.Temperature);
 
@@ -160,6 +238,7 @@ public sealed partial class OverviewViewModel : ObservableObject
             temperature,
             lastReceived,
             device,
-            cell.DeviceOffline);
+            cell.DeviceOffline,
+            delta);
     }
 }

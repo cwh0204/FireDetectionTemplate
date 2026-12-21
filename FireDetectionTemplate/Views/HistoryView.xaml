@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="FireDetectionTemplate.Views.HistoryView"
+<UserControl x:Class="FireDetectionTemplate.Views.HistoryView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:FireDetectionTemplate.Views.Controls"
@@ -15,7 +15,7 @@
         <Style x:Key="SegmentBorderStyle" TargetType="Border">
             <Setter Property="Padding" Value="3" />
             <Setter Property="Background" Value="{StaticResource BorderSubtleBrush}" />
-            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="CornerRadius" Value="7" />
             <Setter Property="HorizontalAlignment" Value="Left" />
         </Style>
         <Style x:Key="SegmentItemStyle"
@@ -25,7 +25,7 @@
             <Setter Property="Height" Value="32" />
         </Style>
         <Style x:Key="LegendTextStyle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontSize" Value="14" />
             <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
@@ -164,7 +164,7 @@
                                             Command="{Binding DataContext.ShowTrendCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                             CommandParameter="{Binding}"
                                             Content="추이 보기"
-                                            FontSize="12.5"
+                                            FontSize="14"
                                             Style="{StaticResource SecondaryButtonStyle}"
                                             ToolTip="발생 전후 30분의 온도를 봅니다"
                                             Visibility="{Binding CanShowTrend, Converter={StaticResource BoolToVis}}" />
@@ -205,7 +205,7 @@
                     <TextBlock Grid.Column="1"
                                Margin="0,0,10,0"
                                VerticalAlignment="Center"
-                               FontSize="12.5"
+                               FontSize="14"
                                Foreground="{StaticResource TextSecondaryBrush}"
                                Text="이 날짜 전의 이벤트 삭제 (그날은 남김)" />
                     <DatePicker Grid.Column="2"
@@ -328,7 +328,7 @@
                     <StackPanel>
                         <TextBlock Style="{StaticResource CardTitleStyle}" Text="{Binding TitleText}" />
                         <TextBlock Margin="0,4,0,0"
-                                   FontSize="12.5"
+                                   FontSize="14"
                                    Foreground="{StaticResource TextSecondaryBrush}"
                                    Text="{Binding SummaryText}" />
                     </StackPanel>
@@ -370,7 +370,7 @@
 
                 <TextBlock Grid.Row="3"
                            Margin="0,10,0,0"
-                           FontSize="12.5"
+                           FontSize="14"
                            Foreground="{StaticResource WarningFgBrush}"
                            Text="{Binding NoticeText}"
                            Visibility="{Binding NoticeText, Converter={StaticResource NullToVis}}" />

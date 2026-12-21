@@ -99,6 +99,10 @@ public sealed partial class AlarmPanelViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _fireTitle = "";
 
+    /// <summary>빨간 띠에 보여 줄 위치 (앞의 몇 건만)</summary>
+    [ObservableProperty]
+    private string _fireSummary = "";
+
     [ObservableProperty]
     private int _unacknowledgedFireCount;
 
@@ -145,6 +149,7 @@ public sealed partial class AlarmPanelViewModel : ObservableObject, IDisposable
             UnacknowledgedFireCount = snapshot.Fires.Count(f => !f.IsAcknowledged);
             int active = snapshot.Fires.Count(f => f.IsActive);
             FireTitle = active == Fires.Count ? $"화재 {Fires.Count}건" : $"화재 {Fires.Count}건 (발생 중 {active}건)";
+            FireSummary = SummaryOf(Fires);
             IsBuzzerOn = snapshot.BuzzerOn;
             IsMuted = snapshot.Muted;
             UnacknowledgedNoticeCount = snapshot.Notices.Count(n => !n.IsAcknowledged);
@@ -161,6 +166,15 @@ public sealed partial class AlarmPanelViewModel : ObservableObject, IDisposable
         {
             _logger.LogError(ex, "경보 화면 갱신 중 오류");
         }
+    }
+
+    /// <summary>발생 중인 화재부터 최대 3건의 위치와 원인. 나머지는 건수로 줄인다.</summary>
+    public static string SummaryOf(IReadOnlyList<FireAlarmRow> fires)
+    {
+        const int max = 3;
+        var shown = fires.OrderBy(f => f.State == FireRowState.Cleared).Take(max).Select(f => $"{f.LocationText} {f.CauseText}");
+        string text = string.Join("   ", shown);
+        return fires.Count > max ? $"{text}   외 {fires.Count - max}건" : text;
     }
 
     // ------------------------------------------------------------------ 화재
