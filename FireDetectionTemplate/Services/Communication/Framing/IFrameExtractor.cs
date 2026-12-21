@@ -19,7 +19,7 @@ public interface IFrameExtractor
 /// <summary>
 /// <see cref="IFrameExtractor.Push"/> 한 번에서 버린 데이터입니다.
 /// </summary>
-/// <param name="DiscardedBytes">프레임 밖 찌꺼기, 끝 구분자 없이 끊긴 프레임, 최대 길이를 넘은 프레임의 바이트 수</param>
+/// <param name="DiscardedBytes">프레임 밖 찌꺼기(프레임 사이 줄바꿈 제외), 끝 구분자 없이 끊긴 프레임, 최대 길이를 넘은 프레임의 바이트 수</param>
 /// <param name="Overflows">최대 길이를 넘어 버린 프레임 수</param>
 public readonly record struct FrameExtractStats(int DiscardedBytes, int Overflows)
 {

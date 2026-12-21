@@ -5,7 +5,7 @@ namespace FireDetectionTemplate.Services.Communication.Framing;
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
-/// <item>시작 구분자 앞의 바이트는 버립니다.</item>
+/// <item>시작 구분자 앞의 바이트는 버립니다. 프레임 사이의 줄바꿈(CR, LF)은 정상이므로 버린 바이트로 세지 않습니다 (실제 CRP 보드는 프레임마다 CR을 붙여 보냄).</item>
 /// <item>끝 구분자 없이 시작 구분자가 다시 오면, 앞의 미완성 프레임을 버리고 새 프레임으로 시작합니다.</item>
 /// <item>최대 길이를 넘으면 그 프레임을 버리고 다음 시작 구분자를 기다립니다 (버퍼가 끝없이 커지지 않음).</item>
 /// </list>
@@ -50,7 +50,7 @@ public sealed class DelimitedFrameExtractor : IFrameExtractor
                 {
                     StartFrame(b);
                 }
-                else
+                else if (b is not ((byte)'\r' or (byte)'\n'))
                 {
                     discarded++;
                 }

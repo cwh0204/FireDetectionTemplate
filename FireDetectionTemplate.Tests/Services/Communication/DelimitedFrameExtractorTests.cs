@@ -46,7 +46,32 @@ public class DelimitedFrameExtractorTests
         var (frames, stats) = Push(Create(), "(1)(22)\r\n(333)");
 
         Assert.Equal(["(1)", "(22)", "(333)"], frames);
-        Assert.Equal(2, stats.DiscardedBytes); // 사이의 \r\n
+        Assert.False(stats.HasDiscarded); // 사이의 줄바꿈은 찌꺼기가 아님
+    }
+
+    [Fact]
+    public void 실제_보드처럼_프레임마다_CR이_붙어도_찌꺼기로_세지_않는다()
+    {
+        var extractor = Create();
+
+        // 실제 보드는 "(" 1바이트와 나머지를 나눠 보내기도 한다.
+        Assert.False(Push(extractor, "(").Stats.HasDiscarded);
+        var first = Push(extractor, "abc)\r");
+        var second = Push(extractor, "(def)\r");
+
+        Assert.Equal(["(abc)"], first.Frames);
+        Assert.Equal(["(def)"], second.Frames);
+        Assert.False(first.Stats.HasDiscarded);
+        Assert.False(second.Stats.HasDiscarded);
+    }
+
+    [Fact]
+    public void 줄바꿈과_섞인_찌꺼기는_찌꺼기만_센다()
+    {
+        var (frames, stats) = Push(Create(), "\rxy\n(abc)");
+
+        Assert.Equal(["(abc)"], frames);
+        Assert.Equal(2, stats.DiscardedBytes);
     }
 
     [Fact]
