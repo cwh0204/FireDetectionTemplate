@@ -17,4 +17,11 @@ public static class SettingKeys
 
     /// <summary>설정 화면 비밀번호 SHA-256 해시. 없으면 초기 비밀번호를 사용합니다.</summary>
     public const string SettingsPasswordHash = "security.settings_password_hash";
+
+    // 화면 표시 (없으면 DisplaySettings.Default). 로고 그림은 Data\logo.png 파일
+    /// <summary>상단 바 시스템 이름. 비어 있으면 기본 이름</summary>
+    public const string DisplaySystemName = "display.system_name";
+
+    /// <summary>"1"이면 로고 뒤에 흰 바탕</summary>
+    public const string DisplayLogoOnWhite = "display.logo_on_white";
 }

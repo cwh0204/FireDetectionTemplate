@@ -5,7 +5,7 @@ namespace FireDetectionTemplate.Models;
 /// </summary>
 public static class AppInfo
 {
-    /// <summary>창 제목·헤더에 표시되는 프로그램 이름</summary>
+    /// <summary>기본 프로그램 이름. 현장에서는 설정 › 시스템 정보에서 바꿀 수 있습니다 (DisplaySettings).</summary>
     public const string ProductName = "화재 감지 관제 시스템";
 
     /// <summary>중복 실행 방지용 Mutex 이름 (현장·프로그램마다 고유해야 함)</summary>

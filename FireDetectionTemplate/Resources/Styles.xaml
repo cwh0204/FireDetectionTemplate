@@ -731,4 +731,40 @@
         <Setter Property="CornerRadius" Value="8" />
     </Style>
 
+    <!--  상단 바 로고·시스템 이름 (DataContext: BrandViewModel). 상단 바와 설정 화면 미리보기가 같이 씀  -->
+    <DataTemplate x:Key="BrandMarkTemplate">
+        <!--  DockPanel: 상단 바가 좁으면 이름이 "…"으로 줄어듦  -->
+        <DockPanel VerticalAlignment="Center">
+            <Border x:Name="logoBox"
+                    Margin="0,0,14,0"
+                    DockPanel.Dock="Left"
+                    VerticalAlignment="Center"
+                    CornerRadius="6"
+                    Visibility="Collapsed">
+                <Image MaxWidth="160"
+                       Height="32"
+                       RenderOptions.BitmapScalingMode="HighQuality"
+                       Source="{Binding Logo}"
+                       Stretch="Uniform" />
+            </Border>
+            <TextBlock MaxWidth="340"
+                       VerticalAlignment="Center"
+                       FontSize="18"
+                       FontWeight="Bold"
+                       Foreground="White"
+                       Text="{Binding Name}"
+                       TextTrimming="CharacterEllipsis"
+                       ToolTip="{Binding Name}" />
+        </DockPanel>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding HasLogo}" Value="True">
+                <Setter TargetName="logoBox" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding LogoOnWhite}" Value="True">
+                <Setter TargetName="logoBox" Property="Background" Value="White" />
+                <Setter TargetName="logoBox" Property="Padding" Value="8,4" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
 </ResourceDictionary>

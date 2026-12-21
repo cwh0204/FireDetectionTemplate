@@ -8,21 +8,24 @@ using FireDetectionTemplate.Models.Storage;
 using FireDetectionTemplate.Services;
 using FireDetectionTemplate.Services.Configuration;
 using FireDetectionTemplate.Services.Dialogs;
+using FireDetectionTemplate.Services.Display;
 using FireDetectionTemplate.Services.Navigation;
 using FireDetectionTemplate.Services.Security;
 using FireDetectionTemplate.Services.Storage;
+using FireDetectionTemplate.ViewModels.Display;
 using FireDetectionTemplate.ViewModels.Settings;
 using Microsoft.Extensions.Logging;
 
 namespace FireDetectionTemplate.ViewModels;
 
 /// <summary>
-/// 시스템 설정 화면입니다 (구역·통신 채널·임계치·저장·시스템 정보).
+/// 시스템 설정 화면입니다 (구역·통신 채널·임계치·저장·시스템 정보·화면 표시).
 /// </summary>
 /// <remarks>
 /// 들어올 때마다 현재 설정을 새로 읽도록 Transient로 등록합니다. 편집 내용은 [저장]을 눌러야 반영되며,
 /// 저장하지 않고 나가려 하면 확인을 받습니다 (<see cref="INavigationGuard"/>).
 /// 감시 설정(구역·채널·임계치)과 저장 설정은 따로 저장하며, 바뀐 쪽만 씁니다 (저장 설정만 바꾸면 채널을 다시 연결하지 않음).
+/// 화면 표시(로고·시스템 이름)와 비밀번호는 [저장]과 따로 바로 저장합니다.
 /// </remarks>
 public sealed partial class SettingsViewModel : ObservableObject, INavigationGuard
 {
@@ -35,6 +38,8 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
     private readonly ISettingsPasswordService _passwordService;
     private readonly IStorageSettingsService _storageSettings;
     private readonly IStorageUsageReader _storageUsage;
+    private readonly IDisplaySettingsService _display;
+    private readonly IFilePickerService _filePicker;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<SettingsViewModel> _logger;
 
@@ -119,12 +124,30 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
     [ObservableProperty]
     private bool _isPasswordMessageError;
 
+    // 화면 표시
+    [ObservableProperty]
+    private string _systemNameText = string.Empty;
+
+    [ObservableProperty]
+    private bool _logoOnWhite;
+
+    [ObservableProperty]
+    private string _displayMessage = string.Empty;
+
+    [ObservableProperty]
+    private bool _isDisplayMessageError;
+
+    private bool _isDisplayLoading;
+
     public SettingsViewModel(
         IMonitoringConfigService configService,
         IDialogService dialogService,
         ISettingsPasswordService passwordService,
         IStorageSettingsService storageSettings,
         IStorageUsageReader storageUsage,
+        IDisplaySettingsService display,
+        IFilePickerService filePicker,
+        BrandViewModel brand,
         TimeProvider timeProvider,
         ILogger<SettingsViewModel> logger)
     {
@@ -133,6 +156,9 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
         _passwordService = passwordService;
         _storageSettings = storageSettings;
         _storageUsage = storageUsage;
+        _display = display;
+        _filePicker = filePicker;
+        Brand = brand;
         _timeProvider = timeProvider;
         _logger = logger;
 
@@ -150,6 +176,7 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
         };
 
         LoadFrom(_configService.Current, _storageSettings.Current);
+        LoadDisplay();
     }
 
     public bool HasErrors => Errors.Count > 0;
@@ -168,6 +195,13 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
     public string DatabasePath { get; } = AppPaths.AppDatabasePath;
     public string LogDirectory { get; } = AppPaths.LogDirectory;
     public int PasswordMinLength => SettingsPasswordService.MinLength;
+
+    /// <summary>상단 바 미리보기 (저장된 값)</summary>
+    public BrandViewModel Brand { get; }
+
+    public int SystemNameMaxLength => Models.Display.DisplaySettings.MaxSystemNameLength;
+    public string DefaultSystemName => Models.Display.DisplaySettings.Default.SystemName;
+    public string SystemNameHint => $"{SystemNameMaxLength}자까지. 비우고 저장하면 기본 이름({DefaultSystemName})으로 돌아갑니다.";
 
     // ---------------------------------------------------------------- 불러오기 / 변경 추적
 
@@ -572,6 +606,112 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
         CurrentPassword = string.Empty;
         NewPassword = string.Empty;
         ConfirmPassword = string.Empty;
+    }
+
+    // ---------------------------------------------------------------- 화면 표시 (바로 저장)
+
+    private void LoadDisplay()
+    {
+        _isDisplayLoading = true;
+        try
+        {
+            var current = _display.Current;
+            SystemNameText = current.SystemName == DefaultSystemName ? string.Empty : current.SystemName;
+            LogoOnWhite = current.LogoOnWhite;
+        }
+        finally
+        {
+            _isDisplayLoading = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task SaveSystemNameAsync()
+    {
+        try
+        {
+            string? error = await _display.SaveSystemNameAsync(SystemNameText);
+            ShowDisplayMessage(error ?? $"시스템 이름을 '{_display.Current.SystemName}'(으)로 바꿨습니다.", error != null);
+            if (error == null) LoadDisplay();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "시스템 이름 저장 실패");
+            ShowDisplayMessage($"시스템 이름을 저장하지 못했습니다. {ex.Message}", isError: true);
+        }
+    }
+
+    [RelayCommand]
+    private async Task ChooseLogoAsync()
+    {
+        string? path = _filePicker.PickImageFile("회사 로고 선택");
+        if (path == null) return;
+
+        try
+        {
+            string? error = await _display.ImportLogoAsync(path);
+            ShowDisplayMessage(error ?? "로고를 바꿨습니다.", error != null);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "로고 저장 실패 ({Path})", path);
+            ShowDisplayMessage($"로고를 저장하지 못했습니다. 기존 로고가 그대로 유지됩니다. {ex.Message}", isError: true);
+        }
+        finally
+        {
+            RemoveLogoCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRemoveLogo))]
+    private async Task RemoveLogoAsync()
+    {
+        bool confirmed = await _dialogService.ShowConfirmAsync(
+            "로고 지우기", "상단 바에서 회사 로고를 지울까요?", confirmText: "지우기", isDanger: true);
+        if (!confirmed) return;
+
+        try
+        {
+            await _display.RemoveLogoAsync();
+            ShowDisplayMessage("로고를 지웠습니다.", isError: false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "로고 삭제 실패");
+            ShowDisplayMessage($"로고를 지우지 못했습니다. {ex.Message}", isError: true);
+        }
+        finally
+        {
+            RemoveLogoCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    private bool CanRemoveLogo() => _display.LogoPath != null;
+
+    partial void OnLogoOnWhiteChanged(bool value)
+    {
+        if (_isDisplayLoading) return;
+        _ = SaveLogoOnWhiteAsync(value);
+    }
+
+    private async Task SaveLogoOnWhiteAsync(bool value)
+    {
+        try
+        {
+            await _display.SetLogoOnWhiteAsync(value);
+            ShowDisplayMessage(value ? "로고 뒤에 흰 바탕을 깔았습니다." : "로고 흰 바탕을 껐습니다.", isError: false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "로고 흰 바탕 저장 실패");
+            ShowDisplayMessage($"저장하지 못했습니다. {ex.Message}", isError: true);
+        }
+    }
+
+    private void ShowDisplayMessage(string message, bool isError)
+    {
+        IsDisplayMessageError = isError;
+        DisplayMessage = message;
     }
 
     // ---------------------------------------------------------------- 공통

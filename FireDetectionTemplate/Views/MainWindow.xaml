@@ -3,10 +3,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:controls="clr-namespace:FireDetectionTemplate.Views.Controls"
         xmlns:models="clr-namespace:FireDetectionTemplate.Models"
         xmlns:views="clr-namespace:FireDetectionTemplate.Views"
         xmlns:vm="clr-namespace:FireDetectionTemplate.ViewModels"
-        Title="{Binding ProductName}"
+        Title="{Binding Brand.Name}"
         MinWidth="1024"
         MinHeight="640"
         FontSize="14.5"
@@ -35,23 +36,16 @@
             <Border Grid.Row="0"
                     Padding="28,0"
                     Background="{StaticResource PrimaryBrush}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <TextBlock VerticalAlignment="Center"
-                               FontSize="18"
-                               FontWeight="Bold"
-                               Foreground="White"
-                               Text="{Binding ProductName}" />
+                <!--  폭이 모자라면 로고·이름만 줄임 (탭·시계·종료는 항상 보이게)  -->
+                <controls:HeaderBarPanel>
+                    <!--  회사 로고·시스템 이름 (설정 › 시스템 정보에서 바꿈)  -->
+                    <ContentControl VerticalAlignment="Center"
+                                    Content="{Binding Brand}"
+                                    ContentTemplate="{StaticResource BrandMarkTemplate}"
+                                    Focusable="False" />
 
                     <!-- 화면 전환 탭 -->
-                    <StackPanel Grid.Column="1"
-                                Margin="32,0,0,0"
+                    <StackPanel Margin="32,0,0,0"
                                 Orientation="Horizontal">
                         <RadioButton Content="상태판"
                                      GroupName="AppPage"
@@ -68,8 +62,7 @@
                     </StackPanel>
 
                     <!-- 상태판이 안 보이는 화면에서만: 전체 상태 수 (누르면 상태판) -->
-                    <Button Grid.Column="2"
-                            Margin="20,0"
+                    <Button Margin="20,0"
                             HorizontalAlignment="Left"
                             VerticalAlignment="Center"
                             Command="{Binding ShowOverviewCommand}"
@@ -98,8 +91,7 @@
                         </Button.Style>
                     </Button>
 
-                    <StackPanel Grid.Column="3"
-                                VerticalAlignment="Center"
+                    <StackPanel VerticalAlignment="Center"
                                 Orientation="Horizontal">
                         <Border Margin="0,0,12,0"
                                 Padding="12,0"
@@ -142,7 +134,7 @@
                                 Style="{StaticResource HeaderButtonStyle}"
                                 ToolTip="프로그램 종료" />
                     </StackPanel>
-                </Grid>
+                </controls:HeaderBarPanel>
             </Border>
 
             <!-- 현재 화면 (화재 띠가 떠 있으면 그만큼 내려서 가리지 않게) -->

@@ -5,6 +5,7 @@ using FireDetectionTemplate.Models;
 using FireDetectionTemplate.Services.Dialogs;
 using FireDetectionTemplate.Services.Navigation;
 using FireDetectionTemplate.ViewModels.Alarms;
+using FireDetectionTemplate.ViewModels.Display;
 using FireDetectionTemplate.ViewModels.Monitoring;
 using Microsoft.Extensions.Logging;
 
@@ -36,7 +37,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>화재 경보 팝업·상단 알림 (모든 화면 위)</summary>
     public AlarmPanelViewModel Alarms { get; }
 
-    public string ProductName => Models.AppInfo.ProductName;
+    /// <summary>상단 바 로고·시스템 이름 (창 제목에도 씀)</summary>
+    public BrandViewModel Brand { get; }
 
     [ObservableProperty]
     private string _currentTimeText = string.Empty;
@@ -56,6 +58,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OverviewViewModel overview,
         HistoryViewModel history,
         AlarmPanelViewModel alarms,
+        BrandViewModel brand,
         IDialogService dialogService,
         IPasswordPromptService passwordPrompt,
         TimeProvider timeProvider,
@@ -67,6 +70,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         overview.TrendRequested += OnDetectorTrendRequested;
         _history = history;
         Alarms = alarms;
+        Brand = brand;
         alarms.ZoneRequested += OnAlarmZoneRequested;
         _dialogService = dialogService;
         _passwordPrompt = passwordPrompt;

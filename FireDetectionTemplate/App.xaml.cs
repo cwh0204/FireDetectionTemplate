@@ -12,6 +12,7 @@ using FireDetectionTemplate.Services.Communication.Transport;
 using FireDetectionTemplate.Services.Configuration;
 using FireDetectionTemplate.Services.Diagnostics;
 using FireDetectionTemplate.Services.Dialogs;
+using FireDetectionTemplate.Services.Display;
 using FireDetectionTemplate.Services.History;
 using FireDetectionTemplate.Services.Monitoring;
 using FireDetectionTemplate.Services.Navigation;
@@ -21,6 +22,7 @@ using FireDetectionTemplate.Services.Storage.Migrations;
 using FireDetectionTemplate.ViewModels;
 using FireDetectionTemplate.ViewModels.Alarms;
 using FireDetectionTemplate.ViewModels.Dialogs;
+using FireDetectionTemplate.ViewModels.Display;
 using FireDetectionTemplate.ViewModels.History;
 using FireDetectionTemplate.ViewModels.Monitoring;
 using FireDetectionTemplate.Views;
@@ -81,6 +83,7 @@ public partial class App : Application
 
             _host.Services.GetRequiredService<IMonitoringConfigService>().Load();
             _host.Services.GetRequiredService<IStorageSettingsService>().Load();
+            _host.Services.GetRequiredService<IDisplaySettingsService>().Load();
 
             // 재시작 전에 확인하지 않은 화재를 감시 시작 전에 되살린다 (부저가 다시 울림)
             _host.Services.GetRequiredService<AlarmService>().RestorePendingFires();
@@ -204,6 +207,8 @@ public partial class App : Application
         services.AddSingleton<MonitoringConfigRepository>();
         services.AddSingleton<IMonitoringConfigService, MonitoringConfigService>();
         services.AddSingleton<ISettingsPasswordService, SettingsPasswordService>();
+        services.AddSingleton<IDisplaySettingsService>(sp => new DisplaySettingsService(
+            sp.GetRequiredService<MonitoringConfigRepository>(), AppPaths.DataDirectory, sp.GetRequiredService<ILogger<DisplaySettingsService>>()));
 
         // 저장 (이벤트·경보 정밀 기록은 app.duckdb, 1분 측정값은 월별 파일).
         // 처리 루프보다 먼저 등록해, 종료할 때 처리 루프가 멈춘 뒤 남은 것을 쓰고 멈추게 한다 (호스트는 등록 역순으로 멈춤).
@@ -256,10 +261,12 @@ public partial class App : Application
         services.AddSingleton<INavigationService, NavigationService>();
         services.AddSingleton<IDialogService, DialogService>();
         services.AddSingleton<IPasswordPromptService, PasswordPromptService>();
+        services.AddSingleton<IFilePickerService, FilePickerService>();
 
         // ViewModels (상태를 유지하는 화면은 Singleton, 들어갈 때마다 새로 읽는 화면은 Transient)
         services.AddSingleton<MonitoringBoardViewModel>(); // 상태판·상단 요약 공용 (1초 갱신은 메인 창을 띄울 때 시작)
         services.AddSingleton<AlarmPanelViewModel>(); // 경보 팝업·알림 (메인 창을 띄울 때 시작)
+        services.AddSingleton<BrandViewModel>(); // 상단 바 로고·이름 (설정 화면 미리보기와 공용)
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<OverviewViewModel>();
         services.AddSingleton<EventHistoryViewModel>();
