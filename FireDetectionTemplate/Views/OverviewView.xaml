@@ -475,11 +475,30 @@
                             BorderBrush="{StaticResource BorderSubtleBrush}"
                             BorderThickness="0,1,0,0"
                             DockPanel.Dock="Top">
-                        <TextBlock FontSize="16"
-                                   FontWeight="Bold"
-                                   Foreground="{StaticResource TextPrimaryBrush}"
-                                   Text="{Binding DetailIssueTitle}"
-                                   TextWrapping="Wrap" />
+                        <StackPanel>
+                            <DockPanel>
+                                <Button Margin="10,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Command="{Binding ResetManyCommand}"
+                                        Content="여러 개 리셋"
+                                        DockPanel.Dock="Right"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        ToolTip="화재·주의·고장 감지기를 골라 차례로 리셋합니다."
+                                        ToolTipService.ShowOnDisabled="True" />
+                                <TextBlock VerticalAlignment="Center"
+                                           FontSize="16"
+                                           FontWeight="Bold"
+                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                           Text="{Binding DetailIssueTitle}"
+                                           TextWrapping="Wrap" />
+                            </DockPanel>
+                            <TextBlock Margin="0,10,0,0"
+                                       FontSize="14"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Text="{Binding ResetManyStatusText}"
+                                       TextWrapping="Wrap"
+                                       Visibility="{Binding ResetManyStatusText, Converter={StaticResource NullToVis}}" />
+                        </StackPanel>
                     </Border>
                     <ListBox ItemsSource="{Binding DetailIssues}" Style="{StaticResource IssueListStyle}">
                         <ListBox.ItemTemplate>

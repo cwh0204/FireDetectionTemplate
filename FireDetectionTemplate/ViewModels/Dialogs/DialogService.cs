@@ -25,22 +25,7 @@ public sealed class DialogService : IDialogService
         => ShowAsync(title, message, confirmText, cancelText, isConfirmMode: true, isDanger);
 
     private Task<bool> ShowAsync(string title, string message, string confirmText, string cancelText, bool isConfirmMode, bool isDanger)
-    {
-        var tcs = new TaskCompletionSource<bool>();
-        var vm = new ConfirmDialogViewModel(
-            title,
-            message,
-            confirmText,
-            cancelText,
-            isConfirmMode,
-            isDanger,
-            onClose: result =>
-            {
-                _navigation.CloseModal();
-                tcs.TrySetResult(result);
-            });
-
-        _navigation.OpenModal(vm);
-        return tcs.Task;
-    }
+        => _navigation.ShowModalAsync(
+            close => new ConfirmDialogViewModel(title, message, confirmText, cancelText, isConfirmMode, isDanger, close),
+            dismissed: false);
 }

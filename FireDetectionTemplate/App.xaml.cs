@@ -267,6 +267,7 @@ public partial class App : Application
         services.AddSingleton<IDialogService, DialogService>();
         services.AddSingleton<IPasswordPromptService, PasswordPromptService>();
         services.AddSingleton<IFilePickerService, FilePickerService>();
+        services.AddSingleton<IDetectorPickerService, DetectorPickerService>();
 
         // ViewModels (상태를 유지하는 화면은 Singleton, 들어갈 때마다 새로 읽는 화면은 Transient)
         services.AddSingleton<MonitoringBoardViewModel>(); // 상태판·상단 요약 공용 (1초 갱신은 메인 창을 띄울 때 시작)

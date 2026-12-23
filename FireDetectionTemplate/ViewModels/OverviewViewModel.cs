@@ -35,9 +35,16 @@ public sealed partial class OverviewViewModel : ObservableObject
     private readonly TimeProvider _timeProvider;
     private readonly IDetectorResetService _resetService;
     private readonly IDialogService _dialog;
+    private readonly IDetectorPickerService _picker;
 
-    public OverviewViewModel(MonitoringBoardViewModel board, TimeProvider timeProvider, IDetectorResetService resetService, IDialogService dialog)
+    public OverviewViewModel(
+        MonitoringBoardViewModel board,
+        TimeProvider timeProvider,
+        IDetectorResetService resetService,
+        IDialogService dialog,
+        IDetectorPickerService picker)
     {
+        _picker = picker;
         Board = board;
         _resetService = resetService;
         _dialog = dialog;
@@ -79,6 +86,15 @@ public sealed partial class OverviewViewModel : ObservableObject
     [ObservableProperty]
     private string? _resetStatusText;
 
+    /// <summary>여러 개 리셋의 진행·결과 (없으면 null)</summary>
+    [ObservableProperty]
+    private string? _resetManyStatusText;
+
+    /// <summary>리셋 명령을 보내는 중 (하나씩 리셋과 여러 개 리셋이 겹치지 않게)</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ResetDetectorCommand), nameof(ResetManyCommand))]
+    private bool _isResetting;
+
     [RelayCommand]
     public void OpenZone(ZoneMonitorViewModel? zone)
     {
@@ -88,6 +104,7 @@ public sealed partial class OverviewViewModel : ObservableObject
         SelectedIndex = -1;
         DetailZone = zone;
         GotoError = "";
+        if (!IsResetting) ResetManyStatusText = null;
         UpdateDetailIssues();
         if (zone.Issues.Count > 0) SelectedIndex = zone.Issues[0].CellIndex; // 가장 급한 칸부터 보여 준다
     }
@@ -152,6 +169,7 @@ public sealed partial class OverviewViewModel : ObservableObject
         IReadOnlyList<IssueRow> rows = DetailZone is { } zone ? [.. Board.Issues.Where(r => r.Issue.ZoneId == zone.ZoneId)] : [];
         IssueRow.Sync(DetailIssues, rows);
         DetailIssueTitle = rows.Count == 0 ? "이 구역에는 확인할 곳이 없습니다" : $"이 구역에서 확인할 곳 {rows.Count:N0}건";
+        ResetManyCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>구역 상세를 열고 칸을 선택합니다 (경보 목록의 "구역 보기").</summary>
@@ -210,7 +228,17 @@ public sealed partial class OverviewViewModel : ObservableObject
         }
 
         ResetStatusText = $"{place}: 리셋 명령을 보내고 응답을 기다리는 중…";
-        var outcome = await _resetService.ResetAsync(location);
+        IsResetting = true;
+        DeviceCommandOutcome outcome;
+        try
+        {
+            outcome = await _resetService.ResetAsync(location);
+        }
+        finally
+        {
+            IsResetting = false;
+        }
+
         ResetStatusText = $"{place}: " + outcome switch
         {
             DeviceCommandOutcome.Acknowledged => "보드가 리셋 명령을 받았습니다. 감지기가 정상 값을 보내면 상태가 바뀝니다.",
@@ -220,7 +248,102 @@ public sealed partial class OverviewViewModel : ObservableObject
         };
     }
 
-    private bool CanResetDetector() => SelectedCell is { DeviceOffline: false, Status: not DetectorStatus.Unknown };
+    private bool CanResetDetector() => !IsResetting && SelectedCell is { DeviceOffline: false, Status: not DetectorStatus.Unknown };
+
+    /// <summary>
+    /// 이상 감지기 목록에서 고른 감지기들을 하나씩 차례로 리셋합니다 (앞 감지기의 응답을 받고 다음으로).
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanResetMany))]
+    private async Task ResetManyAsync()
+    {
+        if (DetailZone is not { } zone) return;
+
+        // 창이 떠 있는 동안 다른 구역으로 옮겨도, 고른 그 감지기에만 보낸다.
+        var (config, zoneId, zoneName) = (zone.Config, zone.ZoneId, zone.Name);
+        var picked = await _picker.PickForResetAsync(zoneName, ZoneIssues.BuildResetChoices(config, zone.Cells));
+        if (picked.Count == 0) return;
+
+        int fires = picked.Count(c => c.Status == DetectorStatus.Alarm);
+        string warning = fires > 0 ? $"화재 상태인 감지기가 {fires:N0}개 있습니다. 현장을 먼저 확인하세요.\n" : "";
+        bool confirmed = await _dialog.ShowConfirmAsync(
+            "여러 감지기 리셋",
+            $"{zoneName}, 감지기 {picked.Count:N0}개를 차례로 리셋할까요?\n\n{warning}리셋하는 동안에는 이 감지기들이 화재를 감지하지 못할 수 있습니다.",
+            confirmText: $"{picked.Count:N0}개 리셋",
+            isDanger: true);
+        if (!confirmed) return;
+
+        IsResetting = true;
+        try
+        {
+            ResetManyStatusText = await SendResetsAsync(zoneId, zoneName, config, picked);
+        }
+        finally
+        {
+            IsResetting = false;
+        }
+    }
+
+    private bool CanResetMany() => !IsResetting && DetailZone is { } zone && zone.Cells.Any(ZoneIssues.IsResettable);
+
+    /// <returns>결과 요약</returns>
+    private async Task<string> SendResetsAsync(int zoneId, string zoneName, ZoneConfig config, IReadOnlyList<DetectorChoice> picked)
+    {
+        int acknowledged = 0;
+        var notDone = new List<(string Reason, string Place)>();
+        var silentDevices = new HashSet<string>();
+
+        for (int i = 0; i < picked.Count; i++)
+        {
+            var choice = picked[i];
+            if (Board.Find(zoneId) is not { } current || !HasSamePlacement(current.Config, config))
+            {
+                notDone.AddRange(picked.Skip(i).Select(c => ("구역 설정이 바뀌어 보내지 않음", c.Place)));
+                break;
+            }
+
+            // 고른 뒤에 상태가 바뀌었으면 보내지 않는다: 새로 난 화재를 확인 없이 지우지 않고, 정상으로 돌아온 감지기는 멈추지 않게.
+            var now = current.Cells[current.IndexOf(choice.Location.Bay, choice.Location.Level)].Status;
+            if (now == DetectorStatus.Normal || (now == DetectorStatus.Alarm && choice.Status != DetectorStatus.Alarm))
+            {
+                notDone.Add(("상태가 바뀌어 보내지 않음", choice.Place));
+                continue;
+            }
+
+            if (silentDevices.Contains(choice.Device))
+            {
+                notDone.Add(("보드가 응답하지 않아 건너뜀", choice.Place));
+                continue;
+            }
+
+            ResetManyStatusText = $"{zoneName}: {picked.Count:N0}개 중 {i + 1:N0}번째, {choice.Place} 응답을 기다리는 중…";
+            var outcome = await _resetService.ResetAsync(choice.Location);
+            if (outcome == DeviceCommandOutcome.Acknowledged)
+            {
+                acknowledged++;
+                continue;
+            }
+
+            silentDevices.Add(choice.Device);
+            notDone.Add((outcome switch
+            {
+                DeviceCommandOutcome.NoResponse => "응답 없음",
+                DeviceCommandOutcome.NotConnected => "보드 연결 안 됨",
+                _ => "전송 실패",
+            }, choice.Place));
+        }
+
+        var lines = new List<string> { $"{zoneName}: {picked.Count:N0}개 중 {acknowledged:N0}개를 보드가 받았습니다." };
+        lines.AddRange(notDone.GroupBy(x => x.Reason).Select(g => $"{g.Key} {g.Count():N0}개: {Places([.. g.Select(x => x.Place)])}"));
+        if (acknowledged > 0) lines.Add("감지기가 정상 값을 보내면 상태가 바뀝니다.");
+        return string.Join("\n", lines);
+    }
+
+    private static string Places(IReadOnlyList<string> places)
+    {
+        const int max = 4;
+        string more = places.Count > max ? $" 외 {places.Count - max:N0}개" : "";
+        return string.Join(", ", places.Take(max)) + more;
+    }
 
     private static bool HasSamePlacement(ZoneConfig a, ZoneConfig b)
         => a.BayCount == b.BayCount && a.LevelCount == b.LevelCount && a.ChannelId == b.ChannelId && a.BoardIds.SequenceEqual(b.BoardIds);

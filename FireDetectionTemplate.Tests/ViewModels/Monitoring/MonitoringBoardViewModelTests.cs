@@ -27,6 +27,7 @@ public class MonitoringBoardViewModelTests
     private readonly ListLogger _log = new();
     private readonly FakeResets _resets = new();
     private readonly FakeDialogs _dialogs = new();
+    private readonly FakePicker _picker = new();
 
     private static MonitoringConfig Config(params ZoneConfig[] zones)
         => new([CrpChannel()], zones.Length > 0 ? zones : [Zone1(), Zone2()], ThresholdSettings.Default);
@@ -225,7 +226,7 @@ public class MonitoringBoardViewModelTests
     {
         Apply(Config());
         var board = CreateBoard();
-        var overview = new OverviewViewModel(board, _time, _resets, _dialogs);
+        var overview = new OverviewViewModel(board, _time, _resets, _dialogs, _picker);
         Send((5, 3, ReportedCondition.SmokeDetected, 27.5));
         board.Refresh();
         var zone = board.Zones[0];
@@ -264,7 +265,7 @@ public class MonitoringBoardViewModelTests
     {
         Apply(Config());
         var board = CreateBoard();
-        var overview = new OverviewViewModel(board, _time, _resets, _dialogs);
+        var overview = new OverviewViewModel(board, _time, _resets, _dialogs, _picker);
         Send((5, 3, ReportedCondition.SmokeDetected, 27.5), (2, 0, ReportedCondition.Fault, null));
         board.Refresh();
         var zone = board.Zones[0];
@@ -306,7 +307,7 @@ public class MonitoringBoardViewModelTests
     {
         Apply(Config());
         var board = CreateBoard();
-        var overview = new OverviewViewModel(board, _time, _resets, _dialogs);
+        var overview = new OverviewViewModel(board, _time, _resets, _dialogs, _picker);
         overview.OpenZone(board.Zones[0]);
         (overview.GotoBay, overview.GotoLevel) = (bay, level);
 
@@ -330,7 +331,7 @@ public class MonitoringBoardViewModelTests
     {
         Apply(Config());
         var board = CreateBoard();
-        var overview = new OverviewViewModel(board, _time, _resets, _dialogs);
+        var overview = new OverviewViewModel(board, _time, _resets, _dialogs, _picker);
         Send((5, 3, ReportedCondition.SmokeDetected, 27.5));
         board.Refresh();
         overview.OpenZone(board.Zones[0]);
@@ -430,15 +431,196 @@ public class MonitoringBoardViewModelTests
         Assert.False(overview.ResetDetectorCommand.CanExecute(null));
     }
 
+    // ------------------------------------------------------------------ 여러 개 리셋
+
+    /// <summary>화재 5연 3단, 주의 6연 0단, 고장 7연 0단·8연 1단, 감지기 두절 9연 0단 (모두 보드 001)</summary>
+    private (MonitoringBoardViewModel Board, OverviewViewModel Overview) OpenManyIssues()
+    {
+        Apply(Config());
+        var board = CreateBoard();
+        var overview = new OverviewViewModel(board, _time, _resets, _dialogs, _picker);
+        SendManyIssues();
+        board.Refresh();
+        overview.OpenZone(board.Zones[0]);
+        return (board, overview);
+    }
+
+    private void SendManyIssues(ReportedCondition at7 = ReportedCondition.Fault) => Send(
+        (5, 3, ReportedCondition.SmokeDetected, 27.5),
+        (6, 0, ReportedCondition.Normal, 50.0),
+        (7, 0, at7, null),
+        (8, 1, ReportedCondition.Fault, null),
+        (9, 0, ReportedCondition.Offline, null));
+
+    [Fact]
+    public async Task 여러_개_리셋은_화재_주의_고장만_급한_순서로_보여준다()
+    {
+        var (_, overview) = OpenManyIssues();
+        _picker.OnPick = _ => [];
+
+        await overview.ResetManyCommand.ExecuteAsync(null);
+
+        Assert.Equal(["5연 3단 연기 001", "6연 0단 50.0℃ 001", "7연 0단 감지기 고장 001", "8연 1단 감지기 고장 001"],
+            _picker.Choices.Select(c => $"{c.Place} {c.Detail} {c.Device}"));
+        Assert.Empty(_resets.Requests); // 고르지 않으면 확인 창도 없이 끝난다
+        Assert.Equal("", _dialogs.LastMessage);
+        Assert.Null(overview.ResetManyStatusText);
+    }
+
+    [Fact]
+    public async Task 고른_감지기만_차례로_리셋하고_화재가_있으면_먼저_알린다()
+    {
+        var (board, overview) = OpenManyIssues();
+        _picker.OnPick = c => [c[0], c[2]];
+        var progress = new List<string?>();
+        _resets.OnReset = _ =>
+        {
+            progress.Add(overview.ResetManyStatusText);
+            Assert.False(overview.ResetDetectorCommand.CanExecute(null)); // 보내는 동안 하나씩 리셋도 막는다
+            Assert.False(overview.ResetManyCommand.CanExecute(null));
+            return DeviceCommandOutcome.Acknowledged;
+        };
+
+        await overview.ResetManyCommand.ExecuteAsync(null);
+
+        Assert.Equal([new DetectorLocation(1, 5, 3), new DetectorLocation(1, 7, 0)], _resets.Requests);
+        Assert.Contains("감지기 2개를", _dialogs.LastMessage);
+        Assert.Contains("화재 상태인 감지기가 1개", _dialogs.LastMessage);
+        Assert.Contains("2개 중 1번째, 5연 3단", progress[0]);
+        Assert.Contains("2개 중 2번째, 7연 0단", progress[1]);
+        Assert.StartsWith("1라인: 2개 중 2개를 보드가 받았습니다.", overview.ResetManyStatusText);
+        Assert.True(overview.ResetManyCommand.CanExecute(null));
+        board.Refresh();
+        Assert.Equal(1, board.Zones[0].Alarm); // 화면 상태는 그대로 둔다
+    }
+
+    [Fact]
+    public async Task 화재가_없으면_화재_경고를_붙이지_않는다()
+    {
+        var (_, overview) = OpenManyIssues();
+        _picker.OnPick = c => [c[1]];
+
+        await overview.ResetManyCommand.ExecuteAsync(null);
+
+        Assert.DoesNotContain("화재 상태", _dialogs.LastMessage);
+    }
+
+    [Fact]
+    public async Task 여러_개_리셋_확인을_취소하면_보내지_않는다()
+    {
+        var (_, overview) = OpenManyIssues();
+        _dialogs.OnConfirm = () => false;
+
+        await overview.ResetManyCommand.ExecuteAsync(null);
+
+        Assert.Empty(_resets.Requests);
+        Assert.Null(overview.ResetManyStatusText);
+    }
+
+    [Theory]
+    [InlineData(DeviceCommandOutcome.NoResponse, "응답 없음 1개: 6연 0단")]
+    [InlineData(DeviceCommandOutcome.NotConnected, "보드 연결 안 됨 1개: 6연 0단")]
+    [InlineData(DeviceCommandOutcome.Failed, "전송 실패 1개: 6연 0단")]
+    public async Task 응답이_없는_보드는_남은_감지기를_건너뛴다(DeviceCommandOutcome outcome, string expected)
+    {
+        var (_, overview) = OpenManyIssues();
+        _resets.OnReset = l => l.Bay == 6 ? outcome : DeviceCommandOutcome.Acknowledged;
+
+        await overview.ResetManyCommand.ExecuteAsync(null);
+
+        Assert.Equal([5, 6], _resets.Requests.Select(r => r.Bay));
+        Assert.Contains("4개 중 1개를", overview.ResetManyStatusText);
+        Assert.Contains(expected, overview.ResetManyStatusText);
+        Assert.Contains("건너뜀 2개: 7연 0단, 8연 1단", overview.ResetManyStatusText);
+    }
+
+    [Fact]
+    public async Task 다른_보드의_감지기는_계속_리셋한다()
+    {
+        var (_, overview) = OpenManyIssues();
+        _picker.OnPick = c => [c[0], c[1] with { Location = new DetectorLocation(1, 20, 0), Device = "002" }];
+        _resets.OnReset = l => l.Bay == 5 ? DeviceCommandOutcome.NoResponse : DeviceCommandOutcome.Acknowledged;
+
+        await overview.ResetManyCommand.ExecuteAsync(null);
+
+        Assert.Equal([5, 20], _resets.Requests.Select(r => r.Bay));
+    }
+
+    [Theory]
+    [InlineData(ReportedCondition.SmokeDetected)] // 고장으로 골랐는데 그사이 화재
+    [InlineData(ReportedCondition.Normal)]        // 이미 정상
+    public async Task 고른_뒤에_상태가_바뀐_감지기는_보내지_않는다(ReportedCondition changed)
+    {
+        var (board, overview) = OpenManyIssues();
+        _picker.OnPick = c => [c[2], c[3]];
+        _dialogs.OnConfirm = () =>
+        {
+            SendManyIssues(at7: changed);
+            board.Refresh();
+            return true;
+        };
+
+        await overview.ResetManyCommand.ExecuteAsync(null);
+
+        Assert.Equal([new DetectorLocation(1, 8, 1)], _resets.Requests);
+        Assert.Contains("상태가 바뀌어 보내지 않음 1개: 7연 0단", overview.ResetManyStatusText);
+    }
+
+    [Fact]
+    public async Task 보내는_도중_구역_배치가_바뀌면_남은_감지기는_보내지_않는다()
+    {
+        var (board, overview) = OpenManyIssues();
+        _resets.OnReset = _ =>
+        {
+            Apply(Config(Zone1(bays: 20), Zone2()));
+            board.Refresh();
+            return DeviceCommandOutcome.Acknowledged;
+        };
+
+        await overview.ResetManyCommand.ExecuteAsync(null);
+
+        Assert.Single(_resets.Requests);
+        Assert.Contains("구역 설정이 바뀌어 보내지 않음 3개", overview.ResetManyStatusText);
+        Assert.False(overview.IsResetting);
+    }
+
+    [Fact]
+    public void 고를_감지기가_없거나_보드가_끊기면_여러_개_리셋을_누를_수_없다()
+    {
+        var (board, overview) = OpenManyIssues();
+        Assert.True(overview.ResetManyCommand.CanExecute(null));
+
+        _time.Advance(TimeSpan.FromMinutes(1));
+        _engine.CheckDevices(_time.GetUtcNow());
+        board.Refresh();
+        Assert.False(overview.ResetManyCommand.CanExecute(null));
+
+        overview.OpenZone(board.Zones[1]);
+        Assert.False(overview.ResetManyCommand.CanExecute(null));
+    }
+
+    private sealed class FakePicker : IDetectorPickerService
+    {
+        public Func<IReadOnlyList<DetectorChoice>, IReadOnlyList<DetectorChoice>> OnPick { get; set; } = c => c;
+        public IReadOnlyList<DetectorChoice> Choices { get; private set; } = [];
+
+        public Task<IReadOnlyList<DetectorChoice>> PickForResetAsync(string zoneName, IReadOnlyList<DetectorChoice> choices)
+        {
+            Choices = choices;
+            return Task.FromResult(OnPick(choices));
+        }
+    }
+
     private sealed class FakeResets : IDetectorResetService
     {
         public List<DetectorLocation> Requests { get; } = [];
         public DeviceCommandOutcome Outcome { get; set; } = DeviceCommandOutcome.Acknowledged;
+        public Func<DetectorLocation, DeviceCommandOutcome>? OnReset { get; set; }
 
         public Task<DeviceCommandOutcome> ResetAsync(DetectorLocation location, CancellationToken cancellationToken = default)
         {
             Requests.Add(location);
-            return Task.FromResult(Outcome);
+            return Task.FromResult(OnReset?.Invoke(location) ?? Outcome);
         }
     }
 
@@ -461,7 +643,7 @@ public class MonitoringBoardViewModelTests
     {
         Apply(Config());
         var board = CreateBoard();
-        var overview = new OverviewViewModel(board, _time, _resets, _dialogs);
+        var overview = new OverviewViewModel(board, _time, _resets, _dialogs, _picker);
         overview.OpenZone(board.Zones[0]);
         overview.SelectedIndex = 3;
 
@@ -477,7 +659,7 @@ public class MonitoringBoardViewModelTests
     {
         Apply(Config());
         var board = CreateBoard();
-        var overview = new OverviewViewModel(board, _time, _resets, _dialogs);
+        var overview = new OverviewViewModel(board, _time, _resets, _dialogs, _picker);
         overview.OpenZone(board.Zones[0]);
 
         overview.TabZone = null;
@@ -490,7 +672,7 @@ public class MonitoringBoardViewModelTests
     {
         Apply(Config());
         var board = CreateBoard();
-        var overview = new OverviewViewModel(board, _time, _resets, _dialogs);
+        var overview = new OverviewViewModel(board, _time, _resets, _dialogs, _picker);
         overview.OpenZone(board.Zones[0]);
 
         Apply(Config(Zone2()));

@@ -1,5 +1,7 @@
 using FireDetectionTemplate.Models.Configuration;
 using FireDetectionTemplate.Models.Monitoring;
+using FireDetectionTemplate.Models.Reception;
+using FireDetectionTemplate.Services.Dialogs;
 using FireDetectionTemplate.Services.Monitoring;
 
 namespace FireDetectionTemplate.ViewModels.Monitoring;
@@ -86,6 +88,22 @@ public static class ZoneIssues
 
         return [.. issues.OrderBy(x => x.Rank).ThenBy(x => x.CellIndex)];
     }
+
+    /// <summary>여러 개 리셋에서 고를 수 있는 칸. 두절은 설치하지 않은 칸까지 섞이므로 빼고, 보드 통신이 끊긴 칸은 명령을 보낼 수 없어 뺍니다.</summary>
+    public static bool IsResettable(DetectorCellView cell)
+        => !cell.DeviceOffline && cell.Status is DetectorStatus.Alarm or DetectorStatus.Warning or DetectorStatus.Fault;
+
+    /// <summary>여러 개 리셋 목록 (화재 → 주의 → 고장, 같은 상태는 위치 순서)</summary>
+    public static IReadOnlyList<DetectorChoice> BuildResetChoices(ZoneConfig zone, IEnumerable<DetectorCellView> cells)
+        => [.. cells
+            .Where(IsResettable)
+            .OrderBy(c => c.Status switch { DetectorStatus.Alarm => 0, DetectorStatus.Warning => 1, _ => 2 })
+            .Select(c => new DetectorChoice(
+                new DetectorLocation(zone.Id, c.Bay, c.Level),
+                c.Status,
+                PlaceOf(c),
+                c.Status == DetectorStatus.Fault ? "감지기 고장" : ValueOf(c),
+                BoardName(zone, BoardOf(c))))];
 
     public static IReadOnlyList<ZoneCallout> BuildCallouts(ZoneConfig zone, ReadOnlySpan<DetectorCellView> cells)
     {

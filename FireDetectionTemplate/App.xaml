@@ -39,6 +39,9 @@
             <DataTemplate DataType="{x:Type dialogs:PasswordPromptViewModel}">
                 <views:PasswordPromptView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type dialogs:DetectorPickerViewModel}">
+                <views:DetectorPickerView />
+            </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

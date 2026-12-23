@@ -22,15 +22,7 @@ public sealed class PasswordPromptService : IPasswordPromptService
         => RequestAsync("설정 접근 인증", "관리자 설정 화면으로 이동하려면 비밀번호를 입력하세요.");
 
     public Task<bool> RequestAsync(string title, string message)
-    {
-        var tcs = new TaskCompletionSource<bool>();
-        var vm = new PasswordPromptViewModel(title, message, _passwordService, granted =>
-        {
-            _navigation.CloseModal();
-            tcs.TrySetResult(granted);
-        });
-
-        _navigation.OpenModal(vm);
-        return tcs.Task;
-    }
+        => _navigation.ShowModalAsync(
+            close => new PasswordPromptViewModel(title, message, _passwordService, close),
+            dismissed: false);
 }
