@@ -7,8 +7,10 @@ using FireDetectionTemplate.Services.Dialogs;
 using FireDetectionTemplate.Services.Display;
 using FireDetectionTemplate.Services.Security;
 using FireDetectionTemplate.Services.Storage;
+using FireDetectionTemplate.Tests.TestSupport;
 using FireDetectionTemplate.ViewModels;
 using FireDetectionTemplate.ViewModels.Display;
+using FireDetectionTemplate.ViewModels.Settings;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FireDetectionTemplate.Tests.ViewModels.Settings;
@@ -31,6 +33,7 @@ public sealed class SettingsTransferTests : IDisposable
             _config, _dialogs, new FakePassword(), _storage, new FakeUsage(), display, _picker,
             new SettingsFileService(new FixedTime()),
             new BrandViewModel(display, NullLogger<BrandViewModel>.Instance),
+            new ModuleSettingsViewModel(new FakeModuleService(), new FakeConnectedDevices(), _config, _dialogs, NullLogger<ModuleSettingsViewModel>.Instance),
             new FixedTime(), NullLogger<SettingsViewModel>.Instance);
     }
 

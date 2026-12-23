@@ -20,7 +20,7 @@ using Microsoft.Extensions.Logging;
 namespace FireDetectionTemplate.ViewModels;
 
 /// <summary>
-/// 시스템 설정 화면입니다 (구역·통신 채널·임계치·저장·시스템 정보·화면 표시).
+/// 시스템 설정 화면입니다 (구역·통신 채널·통신 모듈·임계치·저장·시스템 정보·화면 표시).
 /// </summary>
 /// <remarks>
 /// 들어올 때마다 현재 설정을 새로 읽도록 Transient로 등록합니다. 편집 내용은 [저장]을 눌러야 반영되며,
@@ -151,6 +151,7 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
         IFilePickerService filePicker,
         ISettingsFileService settingsFile,
         BrandViewModel brand,
+        ModuleSettingsViewModel modules,
         TimeProvider timeProvider,
         ILogger<SettingsViewModel> logger)
     {
@@ -163,6 +164,7 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
         _filePicker = filePicker;
         _settingsFile = settingsFile;
         Brand = brand;
+        Modules = modules;
         _timeProvider = timeProvider;
         _logger = logger;
 
@@ -202,6 +204,9 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
 
     /// <summary>상단 바 미리보기 (저장된 값)</summary>
     public BrandViewModel Brand { get; }
+
+    /// <summary>통신 모듈 설정. 모듈에 바로 저장하므로 이 화면의 [저장]과 관계없습니다.</summary>
+    public ModuleSettingsViewModel Modules { get; }
 
     public int SystemNameMaxLength => Models.Display.DisplaySettings.MaxSystemNameLength;
     public string DefaultSystemName => Models.Display.DisplaySettings.Default.SystemName;
@@ -588,6 +593,24 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
 
     public async Task<bool> CanLeaveAsync()
     {
+        if (Modules.IsSaving)
+        {
+            return await _dialogService.ShowConfirmAsync(
+                "모듈에 저장하는 중",
+                "통신 모듈에 저장하는 중입니다.\n지금 나가면 저장 결과를 볼 수 없습니다. 나갈까요?",
+                confirmText: "나가기",
+                isDanger: true);
+        }
+
+        if (Modules.HasChanges && !await _dialogService.ShowConfirmAsync(
+                "모듈에 저장하지 않은 변경",
+                "통신 모듈에서 바꾼 값을 모듈에 저장하지 않았습니다.\n저장하지 않고 나갈까요?",
+                confirmText: "나가기",
+                isDanger: true))
+        {
+            return false;
+        }
+
         if (!HasChanges) return true;
 
         return await _dialogService.ShowConfirmAsync(

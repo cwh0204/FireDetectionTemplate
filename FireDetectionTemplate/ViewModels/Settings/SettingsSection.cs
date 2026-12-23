@@ -7,6 +7,7 @@ public enum SettingsSection
 {
     Zones,
     Channels,
+    Modules,
     Thresholds,
     Storage,
     System,

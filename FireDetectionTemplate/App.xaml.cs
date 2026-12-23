@@ -6,6 +6,7 @@ using FireDetectionTemplate.Models;
 using FireDetectionTemplate.Services;
 using FireDetectionTemplate.Services.Alarms;
 using FireDetectionTemplate.Services.Communication.Commands;
+using FireDetectionTemplate.Services.Communication.Modules;
 using FireDetectionTemplate.Services.Communication.Protocols;
 using FireDetectionTemplate.Services.Communication.Protocols.Crp;
 using FireDetectionTemplate.Services.Communication.Reception;
@@ -26,6 +27,7 @@ using FireDetectionTemplate.ViewModels.Dialogs;
 using FireDetectionTemplate.ViewModels.Display;
 using FireDetectionTemplate.ViewModels.History;
 using FireDetectionTemplate.ViewModels.Monitoring;
+using FireDetectionTemplate.ViewModels.Settings;
 using FireDetectionTemplate.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -247,6 +249,12 @@ public partial class App : Application
         services.AddSingleton<IDeviceCommandSender>(sp => sp.GetRequiredService<ReceptionHostedService>()); // 수신 연결로 명령도 보냄
         services.AddSingleton<IDetectorResetService, DetectorResetService>();
 
+        // 통신 모듈(위즈넷) 설정: 설정 화면에서 누를 때만 동작하며 수신과는 따로 돈다
+        services.AddSingleton<IConnectedDeviceReader>(sp => sp.GetRequiredService<ReceptionHostedService>());
+        services.AddSingleton<INetworkModuleService>(sp => new WiznetModuleService(
+            UdpModuleSocket.GetAdapters, address => new UdpModuleSocket(address), ModuleTiming.Default,
+            sp.GetRequiredService<ILogger<WiznetModuleService>>()));
+
         // 판정·상태 관리 (이벤트 처리기는 추가 등록해 늘린다: 7단계 경보, 8단계 저장)
         services.AddSingleton<IDetectorEvaluator, DetectorEvaluator>();
         services.AddSingleton<MonitoringStateEngine>();
@@ -278,6 +286,7 @@ public partial class App : Application
         services.AddSingleton<EventHistoryViewModel>();
         services.AddSingleton<TrendHistoryViewModel>();
         services.AddSingleton<HistoryViewModel>(); // 조회 조건을 유지하고, 들어올 때마다 다시 조회
+        services.AddTransient<ModuleSettingsViewModel>();
         services.AddTransient<SettingsViewModel>();
 
         // Views

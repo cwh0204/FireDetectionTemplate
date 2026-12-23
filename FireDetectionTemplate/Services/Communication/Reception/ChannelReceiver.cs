@@ -178,6 +178,14 @@ public sealed class ChannelReceiver : ITransportHandler
         }
     }
 
+    /// <summary>지금 연결되어 데이터를 보낸 적이 있는 장비</summary>
+    public IReadOnlyList<ConnectedDevice> GetConnectedDevices()
+        => _sessionBySource
+            .Where(s => !s.Value.IsClosed)
+            .Select(s => new ConnectedDevice(_channel.Id, s.Key,
+                IPEndPoint.TryParse(s.Value.Transport.RemoteEndPoint, out var remote) ? remote.Address.MapToIPv4() : null))
+            .ToList();
+
     private async ValueTask ProcessFrameAsync(Session session, byte[] bytes, CancellationToken cancellationToken)
     {
         var raw = new RawFrame(_channel.Id, session.Transport.RemoteEndPoint, _timeProvider.GetUtcNow(), bytes);

@@ -18,7 +18,7 @@ namespace FireDetectionTemplate.Services.Communication.Reception;
 /// <item>채널마다 따로 실행되므로 한 채널의 실패가 다른 채널을 멈추지 않습니다.</item>
 /// </list>
 /// </remarks>
-public sealed class ReceptionHostedService : BackgroundService, IDeviceCommandSender
+public sealed class ReceptionHostedService : BackgroundService, IDeviceCommandSender, IConnectedDeviceReader
 {
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(5);
 
@@ -70,6 +70,11 @@ public sealed class ReceptionHostedService : BackgroundService, IDeviceCommandSe
         return running == null
             ? Task.FromResult(DeviceCommandOutcome.NotConnected)
             : running.Receiver.SendCommandAsync(command, timeout, cancellationToken);
+    }
+
+    public IReadOnlyList<ConnectedDevice> GetConnectedDevices()
+    {
+        lock (_running) return _running.Values.SelectMany(r => r.Receiver.GetConnectedDevices()).ToList();
     }
 
     // 호스트 시작은 UI 스레드에서 불리므로, 이후 작업이 UI 스레드로 돌아오지 않게 스레드 풀에서 실행한다.

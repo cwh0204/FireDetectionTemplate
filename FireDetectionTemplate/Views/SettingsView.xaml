@@ -5,6 +5,7 @@
              xmlns:helpers="clr-namespace:FireDetectionTemplate.Helpers"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:settings="clr-namespace:FireDetectionTemplate.ViewModels.Settings"
+             xmlns:views="clr-namespace:FireDetectionTemplate.Views"
              xmlns:vm="clr-namespace:FireDetectionTemplate.ViewModels"
              x:Name="Root"
              d:DataContext="{d:DesignInstance Type=vm:SettingsViewModel}"
@@ -33,7 +34,7 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <Grid Margin="24,20,24,0">
+    <Grid Margin="24,20">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
@@ -87,6 +88,10 @@
                     <RadioButton Content="통신 채널"
                                  GroupName="SettingsSection"
                                  IsChecked="{Binding SelectedSection, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static settings:SettingsSection.Channels}}"
+                                 Style="{StaticResource SideNavItemStyle}" />
+                    <RadioButton Content="통신 모듈"
+                                 GroupName="SettingsSection"
+                                 IsChecked="{Binding SelectedSection, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static settings:SettingsSection.Modules}}"
                                  Style="{StaticResource SideNavItemStyle}" />
                     <RadioButton Content="임계치"
                                  GroupName="SettingsSection"
@@ -490,6 +495,12 @@
             </Border>
         </Grid>
 
+        <!-- ============================== 통신 모듈 (모듈에 바로 저장) ============================== -->
+        <views:ModuleSettingsView Grid.Row="0"
+                                  Grid.Column="2"
+                                  Visibility="{Binding DataContext.SelectedSection, ElementName=Root, Converter={StaticResource EnumToVis}, ConverterParameter={x:Static settings:SettingsSection.Modules}}"
+                                  DataContext="{Binding Modules}" />
+
         <!-- ============================== 임계치 ============================== -->
         <Border Grid.Row="0"
                 Grid.Column="2"
@@ -829,9 +840,18 @@
         <Border Grid.Row="1"
                 Grid.Column="0"
                 Grid.ColumnSpan="3"
-                Margin="0,16,0,20"
-                Padding="18,12"
-                Style="{StaticResource CardBorderStyle}">
+                Margin="0,16,0,0"
+                Padding="18,12">
+            <!--  통신 모듈은 모듈에 따로 저장하므로 이 줄을 숨긴다 ([저장]이 두 개로 보이지 않게)  -->
+            <Border.Style>
+                <Style BasedOn="{StaticResource CardBorderStyle}" TargetType="Border">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding SelectedSection}" Value="{x:Static settings:SettingsSection.Modules}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
             <DockPanel>
                 <StackPanel VerticalAlignment="Center"
                             DockPanel.Dock="Right"

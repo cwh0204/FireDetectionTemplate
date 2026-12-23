@@ -68,6 +68,25 @@ public class ChannelReceiverTests
     }
 
     [Fact]
+    public async Task 연결된_장비의_번호와_IP를_알려_주고_끊기면_뺀다()
+    {
+        var receiver = CreateReceiver();
+        var session = receiver.OpenSession(new FakeSession("10.0.0.2:4000").Transport);
+        using var unregistered = receiver.OpenSession(new FakeSession("알 수 없음").Transport);
+        Assert.Empty(receiver.GetConnectedDevices());
+
+        await SendAsync(session, CrpFrames.Build("002", 16, 13));
+        await SendAsync(unregistered, CrpFrames.Build("999", 16, 13));
+
+        Assert.Equal(
+            [new ConnectedDevice(1, "002", System.Net.IPAddress.Parse("10.0.0.2")), new ConnectedDevice(1, "999", null)],
+            receiver.GetConnectedDevices().OrderBy(d => d.SourceId));
+
+        session.Dispose();
+        Assert.Equal("999", Assert.Single(receiver.GetConnectedDevices()).SourceId);
+    }
+
+    [Fact]
     public async Task 여러_보드의_프레임이_한_번에_와도_각각_처리된다()
     {
         var receiver = CreateReceiver();
