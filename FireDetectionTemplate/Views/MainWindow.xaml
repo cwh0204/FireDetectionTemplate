@@ -36,7 +36,7 @@
             <Border Grid.Row="0"
                     Padding="28,0"
                     Background="{StaticResource PrimaryBrush}">
-                <!--  폭이 모자라면 로고·이름만 줄임 (탭·시계·종료는 항상 보이게)  -->
+                <!--  폭이 모자라면 날짜를 먼저 숨기고 로고·이름을 줄임 (탭·상태 수·시계·종료는 항상 보이게)  -->
                 <controls:HeaderBarPanel>
                     <!--  회사 로고·시스템 이름 (설정 › 시스템 정보에서 바꿈)  -->
                     <ContentControl VerticalAlignment="Center"
@@ -91,7 +91,8 @@
                         </Button.Style>
                     </Button>
 
-                    <StackPanel VerticalAlignment="Center"
+                    <StackPanel HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
                                 Orientation="Horizontal">
                         <Border Margin="0,0,12,0"
                                 Padding="12,0"
@@ -117,11 +118,19 @@
                                            Text="{Binding Alarms.UnacknowledgedNoticeCount}" />
                             </StackPanel>
                         </Button>
-                        <TextBlock Margin="24,0,0,0"
-                                   VerticalAlignment="Center"
-                                   FontSize="15"
-                                   Foreground="{StaticResource HeaderTextBrush}"
-                                   Text="{Binding CurrentDateText}" />
+                    </StackPanel>
+
+                    <TextBlock Margin="24,0,0,0"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Center"
+                               controls:HeaderBarPanel.HideWhenNarrow="True"
+                               FontSize="15"
+                               Foreground="{StaticResource HeaderTextBrush}"
+                               Text="{Binding CurrentDateText}" />
+
+                    <StackPanel HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Orientation="Horizontal">
                         <TextBlock Width="106"
                                    Margin="18,0,16,0"
                                    VerticalAlignment="Center"

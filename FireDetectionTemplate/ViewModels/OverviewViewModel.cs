@@ -168,7 +168,7 @@ public sealed partial class OverviewViewModel : ObservableObject
     {
         IReadOnlyList<IssueRow> rows = DetailZone is { } zone ? [.. Board.Issues.Where(r => r.Issue.ZoneId == zone.ZoneId)] : [];
         IssueRow.Sync(DetailIssues, rows);
-        DetailIssueTitle = rows.Count == 0 ? "이 구역에는 확인할 곳이 없습니다" : $"이 구역에서 확인할 곳 {rows.Count:N0}건";
+        DetailIssueTitle = rows.Count == 0 ? "확인할 곳 없음" : $"확인할 곳 {rows.Count:N0}건";
         ResetManyCommand.NotifyCanExecuteChanged();
     }
 
