@@ -214,6 +214,7 @@ public partial class App : Application
         // 저장 (이벤트·경보 정밀 기록은 app.duckdb, 1분 측정값은 월별 파일).
         // 처리 루프보다 먼저 등록해, 종료할 때 처리 루프가 멈춘 뒤 남은 것을 쓰고 멈추게 한다 (호스트는 등록 역순으로 멈춤).
         services.AddSingleton<IStorageSettingsService, StorageSettingsService>();
+        services.AddSingleton<ISettingsFileService, SettingsFileService>();
         services.AddSingleton<IDiskSpace, DriveDiskSpace>();
         services.AddSingleton<IStorageUsageReader, StorageUsageReader>();
         services.AddSingleton<EventRepository>();

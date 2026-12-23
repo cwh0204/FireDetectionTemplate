@@ -66,6 +66,19 @@
                                TextWrapping="Wrap" />
                 </Border>
 
+                <StackPanel DockPanel.Dock="Bottom">
+                    <Button Margin="0,0,0,8"
+                            Command="{Binding ExportSettingsCommand}"
+                            Content="설정 내보내기"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            ToolTip="저장된 설정을 파일로 만듭니다. 저장하지 않은 변경이 있으면 먼저 저장하세요."
+                            ToolTipService.ShowOnDisabled="True" />
+                    <Button Command="{Binding ImportSettingsCommand}"
+                            Content="설정 불러오기"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            ToolTip="파일 내용을 화면에 채웁니다. [저장]을 눌러야 적용됩니다." />
+                </StackPanel>
+
                 <StackPanel>
                     <RadioButton Content="구역"
                                  GroupName="SettingsSection"
@@ -846,7 +859,8 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
-                    <TextBlock HorizontalAlignment="Right"
+                    <TextBlock Margin="0,0,16,0"
+                               HorizontalAlignment="Right"
                                VerticalAlignment="Center"
                                FontSize="14"
                                FontWeight="SemiBold"

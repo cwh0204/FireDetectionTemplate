@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.IO;
 using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -40,6 +41,7 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
     private readonly IStorageUsageReader _storageUsage;
     private readonly IDisplaySettingsService _display;
     private readonly IFilePickerService _filePicker;
+    private readonly ISettingsFileService _settingsFile;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<SettingsViewModel> _logger;
 
@@ -98,11 +100,11 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
     private string _oldestSummaryText = "-";
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(RevertCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(RevertCommand), nameof(ExportSettingsCommand))]
     private bool _hasChanges;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(RevertCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(RevertCommand), nameof(ExportSettingsCommand), nameof(ImportSettingsCommand))]
     private bool _isSaving;
 
     [ObservableProperty]
@@ -147,6 +149,7 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
         IStorageUsageReader storageUsage,
         IDisplaySettingsService display,
         IFilePickerService filePicker,
+        ISettingsFileService settingsFile,
         BrandViewModel brand,
         TimeProvider timeProvider,
         ILogger<SettingsViewModel> logger)
@@ -158,6 +161,7 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
         _storageUsage = storageUsage;
         _display = display;
         _filePicker = filePicker;
+        _settingsFile = settingsFile;
         Brand = brand;
         _timeProvider = timeProvider;
         _logger = logger;
@@ -591,6 +595,90 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationGua
             "저장하지 않은 변경 사항이 있습니다.\n저장하지 않고 나갈까요?",
             confirmText: "나가기",
             isDanger: true);
+    }
+
+    // ---------------------------------------------------------------- 설정 내보내기 / 불러오기
+
+    /// <summary>저장된 설정을 파일로 씁니다. 화면과 파일이 달라지지 않도록 저장하지 않은 변경이 있으면 막습니다.</summary>
+    [RelayCommand(CanExecute = nameof(CanExportSettings))]
+    private async Task ExportSettingsAsync()
+    {
+        string? path = _filePicker.PickSettingsFileToSave($"화재감지설정_{_timeProvider.GetLocalNow():yyyy-MM-dd}.json");
+        if (path == null) return;
+
+        try
+        {
+            await _settingsFile.ExportAsync(path, _configService.Current, _storageSettings.Current);
+            _logger.LogInformation("설정 내보내기: {Path}", path);
+            StatusMessage = $"'{Path.GetFileName(path)}' 파일로 내보냈습니다.";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "설정 내보내기 실패 ({Path})", path);
+            await _dialogService.ShowAlertAsync("내보내기 실패", $"설정 파일을 만들지 못했습니다.\n\n{ex.Message}");
+        }
+    }
+
+    private bool CanExportSettings() => !HasChanges && !IsSaving;
+
+    /// <summary>파일 내용을 화면에만 채웁니다. [저장]을 눌러야 적용되고 [되돌리기]로 취소할 수 있습니다.</summary>
+    [RelayCommand(CanExecute = nameof(CanImportSettings))]
+    private async Task ImportSettingsAsync()
+    {
+        string? path = _filePicker.PickSettingsFileToOpen();
+        if (path == null) return;
+
+        try
+        {
+            var imported = await _settingsFile.ImportAsync(path, _configService.Current);
+
+            bool confirmed = await _dialogService.ShowConfirmAsync(
+                "설정 불러오기", ImportMessage(imported.Config), confirmText: "불러오기");
+            if (!confirmed) return;
+
+            LoadFrom(imported.Config, imported.Storage);
+            _nextTemporaryChannelId = Channels.Select(c => c.Id).Append(0).Min() - 1; // 불러온 새 채널의 임시 id와 겹치지 않게
+            _configEdited = true;
+            _storageEdited = imported.Storage != _storageSettings.Current;
+            HasChanges = true;
+            StatusMessage = HasErrors ? string.Empty : "파일을 불러왔습니다. [저장]을 눌러야 적용됩니다.";
+            _logger.LogInformation("설정 불러오기 (저장 전): {Path}", path);
+        }
+        catch (SettingsFileException ex)
+        {
+            _logger.LogWarning(ex, "설정 파일을 불러올 수 없음 ({Path})", path);
+            await _dialogService.ShowAlertAsync("불러올 수 없습니다", $"{ex.Message}\n현재 설정은 그대로입니다.");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "설정 불러오기 실패 ({Path})", path);
+            await _dialogService.ShowAlertAsync("불러오기 실패", $"설정 파일을 읽지 못했습니다. 현재 설정은 그대로입니다.\n\n{ex.Message}");
+        }
+    }
+
+    private bool CanImportSettings() => !IsSaving;
+
+    private string ImportMessage(MonitoringConfig imported)
+    {
+        const int maxNames = 5;
+
+        var lines = new List<string>
+        {
+            $"파일 내용: 구역 {imported.Zones.Count}개 · 채널 {imported.Channels.Count}개",
+            "화면의 구역, 채널, 임계치, 보관 기간을 파일 내용으로 모두 바꿉니다.",
+        };
+
+        var keptIds = imported.Zones.Select(z => z.Id).ToHashSet();
+        var removed = _configService.Current.Zones.Where(z => !keptIds.Contains(z.Id)).Select(z => $"'{z.Name}'").ToList();
+        if (removed.Count > 0)
+        {
+            string more = removed.Count > maxNames ? $" 외 {removed.Count - maxNames}개" : string.Empty;
+            lines.Add($"파일에 없어 빠지는 구역: {string.Join(", ", removed.Take(maxNames))}{more}");
+        }
+
+        if (HasChanges) lines.Add("저장하지 않은 변경 사항은 사라집니다.");
+        lines.Add("[저장]을 눌러야 적용됩니다.");
+        return string.Join("\n", lines);
     }
 
     // ---------------------------------------------------------------- 비밀번호

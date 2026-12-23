@@ -110,14 +110,15 @@ public sealed partial class ZoneEditorViewModel : ObservableObject
             NumberText.ParseInt(BayCountText, at, "연 수", inputErrors),
             NumberText.ParseInt(LevelCountText, at, "단 수", inputErrors),
             Channel?.Id ?? 0,
-            Boards.Select(b => b.BoardId.Trim()).ToList());
+            Boards.Select(b => MonitoringConfigValidator.NormalizeBoardId(b.BoardId)).ToList());
     }
 
-    /// <summary>"001" → "002". 숫자 3자리가 아니면 빈 칸</summary>
+    /// <summary>"001" 또는 "1" → "002". 숫자가 아니면 빈 칸</summary>
     internal static string NextBoardId(string previous)
     {
-        if (MonitoringConfigValidator.IsValidBoardId(previous.Trim()) &&
-            int.TryParse(previous.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int number) &&
+        string id = MonitoringConfigValidator.NormalizeBoardId(previous);
+        if (MonitoringConfigValidator.IsValidBoardId(id) &&
+            int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out int number) &&
             number < 999)
         {
             return (number + 1).ToString("D3", CultureInfo.InvariantCulture);

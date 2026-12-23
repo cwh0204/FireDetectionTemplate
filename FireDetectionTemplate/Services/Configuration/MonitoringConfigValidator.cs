@@ -150,6 +150,16 @@ public static class MonitoringConfigValidator
             errors.Add(new(at, $"평균 대비 편차는 0℃ 초과 {MaxDeltaTemperature}℃ 이하여야 합니다."));
     }
 
+    /// <summary>
+    /// 입력한 보드 ID를 보드가 보내는 형식(숫자 3자리)으로 맞춥니다 ("1" → "001"). 숫자가 아니면 앞뒤 공백만 뺍니다.
+    /// 수신한 보드 ID와 글자 그대로 비교하므로 자릿수가 다르면 계속 두절로 나옵니다.
+    /// </summary>
+    public static string NormalizeBoardId(string boardId)
+    {
+        string trimmed = boardId.Trim();
+        return trimmed.Length > 0 && trimmed.All(char.IsAsciiDigit) ? trimmed.PadLeft(CrpLimits.BoardIdLength, '0') : trimmed;
+    }
+
     public static bool IsValidBoardId(string boardId)
         => boardId.Length == CrpLimits.BoardIdLength && boardId.All(char.IsAsciiDigit);
 
