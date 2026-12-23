@@ -178,12 +178,15 @@ public class ZoneGridLayoutTests
         Assert.True(layout.CellHeight >= 14);
     }
 
-    [Fact]
-    public void 상태판_카드도_칸이_커질_때만_접는다()
-    {
-        Assert.Equal(2, ZoneGridLayout.Fit(130, 13, 1230, 370, 2, 64, fold: ZoneGridFold.Card(16)).Bands);
-        Assert.Equal(1, ZoneGridLayout.Fit(70, 13, 520, 206, 2, 64, fold: ZoneGridFold.Card(16)).Bands);
-    }
+    [Theory]
+    [InlineData(46, 16, 252, 228, 1)]   // 구역 8개를 세 열로 놓은 카드
+    [InlineData(70, 13, 520, 206, 1)]
+    [InlineData(130, 13, 1230, 370, 1)]
+    [InlineData(46, 16, 190, 228, 1)]   // 칸 너비가 딱 4px
+    [InlineData(46, 16, 189, 228, 2)]
+    [InlineData(130, 13, 420, 206, 2)]
+    public void 상태판_카드는_한_줄로_잇고_칸이_너무_좁을_때만_접는다(int bays, int levels, double width, double height, int bands)
+        => Assert.Equal(bands, ZoneGridLayout.Fit(bays, levels, width, height, 2, 64, fold: ZoneGridFold.Card(16)).Bands);
 
     [Theory]
     [InlineData(1234, 747)]

@@ -21,8 +21,8 @@ public readonly record struct ZoneGridFold(
     /// <summary>구역 상세: 칸 안 온도 글자가 가장 커지게</summary>
     public static ZoneGridFold Detail(int boardBays) => new(boardBays, 6, 20, 6, 16, 14, 0.62, 0.7, true);
 
-    /// <summary>상태판 카드: 칸이 가장 커지게</summary>
-    public static ZoneGridFold Card(int boardBays) => new(boardBays, 3, 0, 10, 12, 10, 1, 1, false);
+    /// <summary>상태판 카드: 연이 이어져 보이게 한 줄로 두고, 칸 너비가 4px도 안 될 때만 접는다</summary>
+    public static ZoneGridFold Card(int boardBays) => new(boardBays, 3, 0, 10, 4, 0, 1, 1, false);
 }
 
 /// <summary>

@@ -305,9 +305,14 @@ public sealed class ZoneGridControl : FrameworkElement
         foreach (var c in callouts.Take(maxCallouts))
         {
             var target = layout.CellsRect(c.FirstBay, c.LastBay, c.FirstLevel, c.LastLevel);
-            var text = new FormattedText(c.Text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, StrongTypeface, CalloutFontSize,
-                c.Status == DetectorStatus.Warning ? palette.TextDark : Brushes.White, pixelsPerDip);
-            var size = new Size(Math.Ceiling(text.Width) + 16, Math.Ceiling(text.Height) + 8);
+            var (text, size) = CalloutText(c.Text);
+
+            // 보드가 좁으면 두 줄로 써서 그 보드 안에 넣는다 (옆 보드를 가리지 않게).
+            if (target.Width < size.Width && c.Text.LastIndexOf(' ') is > 0 and var space)
+            {
+                var (narrowText, narrowSize) = CalloutText($"{c.Text[..space]}\n{c.Text[(space + 1)..]}");
+                if (target.Width >= narrowSize.Width && target.Height >= narrowSize.Height) (text, size) = (narrowText, narrowSize);
+            }
 
             Rect? place;
             if (target.Width >= size.Width && target.Height >= size.Height)
@@ -324,7 +329,14 @@ public sealed class ZoneGridControl : FrameworkElement
             if (place is not { } rect) continue;
             occupied.Add(rect);
             dc.DrawRoundedRectangle(c.Status == DetectorStatus.Offline ? palette.OfflineLabel : palette.FillOf(c.Status), palette.CalloutPen, rect, 4, 4);
-            dc.DrawText(text, new Point(rect.X + 8, rect.Y + 4));
+            dc.DrawText(text, new Point(rect.X + rect.Width / 2, rect.Y + 4));
+
+            (FormattedText, Size) CalloutText(string value)
+            {
+                var formatted = new FormattedText(value, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, StrongTypeface, CalloutFontSize,
+                    c.Status == DetectorStatus.Warning ? palette.TextDark : Brushes.White, pixelsPerDip) { TextAlignment = TextAlignment.Center };
+                return (formatted, new Size(Math.Ceiling(formatted.Width) + 12, Math.Ceiling(formatted.Height) + 8));
+            }
         }
     }
 
