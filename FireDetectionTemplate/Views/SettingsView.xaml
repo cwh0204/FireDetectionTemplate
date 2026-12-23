@@ -248,14 +248,14 @@
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0">
-                                            <TextBlock Style="{StaticResource FormLabelStyle}" Text="연 수" />
+                                            <TextBlock Style="{StaticResource FormLabelStyle}" Text="연 개수" />
                                             <TextBox x:Name="BayCountBox"
                                                      AutomationProperties.Name="연 수"
                                                      Style="{StaticResource FieldTextBox}"
                                                      Text="{Binding BayCountText, UpdateSourceTrigger=PropertyChanged}" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="2">
-                                            <TextBlock Style="{StaticResource FormLabelStyle}" Text="단 수" />
+                                            <TextBlock Style="{StaticResource FormLabelStyle}" Text="단 개수" />
                                             <TextBox x:Name="LevelCountBox"
                                                      AutomationProperties.Name="단 수"
                                                      Style="{StaticResource FieldTextBox}"
@@ -275,7 +275,7 @@
                                                        TextWrapping="Wrap" />
                                             <TextBlock Margin="0,4,0,0"
                                                        Style="{StaticResource FormHintStyle}"
-                                                       Text="연은 1부터, 단은 0부터 셉니다. 단은 최대 16개입니다." />
+                                                       Text="{Binding NumberRange}" />
                                         </StackPanel>
                                     </Border>
                                 </Grid>

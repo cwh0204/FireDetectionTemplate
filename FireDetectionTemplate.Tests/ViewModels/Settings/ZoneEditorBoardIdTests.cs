@@ -58,6 +58,21 @@ public class ZoneEditorBoardIdTests
         Assert.Contains("보드 ID 001", error.ToString());
     }
 
+    [Theory]
+    [InlineData("16", "16", "번호는 1~16연, 0~15단이 됩니다.")]
+    [InlineData("70", "13", "번호는 1~70연, 0~12단이 됩니다.")]
+    [InlineData("16", "1", "번호는 1~16연, 0~0단이 됩니다.")]
+    [InlineData("16", "17", "단은 16개(0~15단)까지 넣을 수 있습니다.")]
+    [InlineData("16", "", "단은 16개(0~15단)까지 넣을 수 있습니다.")]
+    public void 개수를_넣으면_실제_연_단_번호를_알려_준다(string bays, string levels, string expected)
+    {
+        var editor = Editor("001");
+        editor.BayCountText = bays;
+        editor.LevelCountText = levels;
+
+        Assert.Equal(expected, editor.NumberRange);
+    }
+
     [Fact]
     public void 짧은_번호_다음_칸에는_이어지는_3자리_번호를_넣는다()
     {

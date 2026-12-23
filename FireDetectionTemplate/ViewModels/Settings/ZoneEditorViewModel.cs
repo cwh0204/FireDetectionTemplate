@@ -28,11 +28,11 @@ public sealed partial class ZoneEditorViewModel : ObservableObject
     private ChannelEditorViewModel? _channel;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Summary), nameof(BoardHint))]
+    [NotifyPropertyChangedFor(nameof(Summary), nameof(NumberRange), nameof(BoardHint))]
     private string _bayCountText;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Summary))]
+    [NotifyPropertyChangedFor(nameof(Summary), nameof(NumberRange))]
     private string _levelCountText;
 
     public ObservableCollection<BoardSlotViewModel> Boards { get; } = [];
@@ -71,6 +71,11 @@ public sealed partial class ZoneEditorViewModel : ObservableObject
     public string Summary => TryGetSize(out int bays, out int levels)
         ? $"{bays}연 × {levels}단 · 감지기 {bays * levels:N0}개"
         : "연·단 수를 확인하세요";
+
+    /// <summary>입력한 개수로 정해지는 실제 연·단 번호 (단은 0부터라 16단이면 0~15단)</summary>
+    public string NumberRange => TryGetSize(out int bays, out int levels) && levels <= CrpLimits.MaxLevels
+        ? $"번호는 1~{bays}연, 0~{levels - 1}단이 됩니다."
+        : $"단은 {CrpLimits.MaxLevels}개(0~{CrpLimits.MaxLevels - 1}단)까지 넣을 수 있습니다.";
 
     public string BoardHint => TryParse(BayCountText, out int bays) && bays > 0
         ? $"{bays}연 → 보드 {CrpLimits.RequiredBoardCount(bays)}개 (보드 1개당 최대 {CrpLimits.BaysPerBoard}연 × {CrpLimits.MaxLevels}단)"
