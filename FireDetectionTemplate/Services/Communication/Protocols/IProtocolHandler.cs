@@ -1,4 +1,6 @@
 using FireDetectionTemplate.Models.Configuration;
+using FireDetectionTemplate.Models.Reception;
+using FireDetectionTemplate.Services.Communication.Commands;
 using FireDetectionTemplate.Services.Communication.Framing;
 
 namespace FireDetectionTemplate.Services.Communication.Protocols;
@@ -18,4 +20,7 @@ public interface IProtocolHandler
 
     /// <summary>설정으로 위치 매핑을 만듭니다. 설정이 바뀔 때마다 다시 호출됩니다.</summary>
     ILocationMapper CreateMapper(MonitoringConfig config);
+
+    /// <summary>감지기 하나를 리셋하는 명령. 이 프로토콜의 감지기가 아니거나 리셋을 지원하지 않으면 null</summary>
+    DeviceCommand? CreateResetCommand(MonitoringConfig config, DetectorLocation location) => null;
 }

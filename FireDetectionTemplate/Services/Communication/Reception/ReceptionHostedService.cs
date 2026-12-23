@@ -1,4 +1,5 @@
 using FireDetectionTemplate.Models.Configuration;
+using FireDetectionTemplate.Services.Communication.Commands;
 using FireDetectionTemplate.Services.Communication.Protocols;
 using FireDetectionTemplate.Services.Communication.Transport;
 using FireDetectionTemplate.Services.Configuration;
@@ -17,7 +18,7 @@ namespace FireDetectionTemplate.Services.Communication.Reception;
 /// <item>채널마다 따로 실행되므로 한 채널의 실패가 다른 채널을 멈추지 않습니다.</item>
 /// </list>
 /// </remarks>
-public sealed class ReceptionHostedService : BackgroundService
+public sealed class ReceptionHostedService : BackgroundService, IDeviceCommandSender
 {
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(5);
 
@@ -61,6 +62,15 @@ public sealed class ReceptionHostedService : BackgroundService
 
     /// <summary>설정 반영이 끝날 때마다 발생합니다 (테스트·진단용).</summary>
     public event EventHandler? Applied;
+
+    public Task<DeviceCommandOutcome> SendAsync(DeviceCommand command, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        RunningChannel? running;
+        lock (_running) _running.TryGetValue(command.ChannelId, out running);
+        return running == null
+            ? Task.FromResult(DeviceCommandOutcome.NotConnected)
+            : running.Receiver.SendCommandAsync(command, timeout, cancellationToken);
+    }
 
     // 호스트 시작은 UI 스레드에서 불리므로, 이후 작업이 UI 스레드로 돌아오지 않게 스레드 풀에서 실행한다.
     protected override Task ExecuteAsync(CancellationToken stoppingToken)

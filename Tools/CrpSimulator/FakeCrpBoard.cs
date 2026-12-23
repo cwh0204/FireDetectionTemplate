@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Net.Sockets;
 using System.Text;
+using FireDetectionTemplate.Services.Communication.Framing;
 
 namespace CrpSimulator;
 
@@ -9,10 +11,14 @@ namespace CrpSimulator;
 /// <remarks>
 /// 실제 장비처럼 보드마다 TCP 연결 하나를 쓰고, 끊기면 다시 접속합니다.
 /// 명령으로 감지기 값 바꾸기, 연결 끊기, 송신 멈추기, 깨진 데이터 보내기를 할 수 있습니다.
+/// 앱이 보낸 감지기 개별 리셋(<c>[보드ID RSR 연 단]</c>)에는 응답하고, 그 칸을 잠시 리셋중(5)으로 보냅니다.
 /// </remarks>
 public sealed class FakeCrpBoard
 {
     private static readonly TimeSpan ReconnectDelay = TimeSpan.FromSeconds(2);
+
+    /// <summary>리셋 뒤 "리셋중"으로 보내는 시간 (실제 장비의 시간은 확인되지 않음)</summary>
+    private const int ResettingMilliseconds = 6000;
 
     private readonly string _host;
     private readonly int _port;
@@ -22,7 +28,9 @@ public sealed class FakeCrpBoard
     private readonly double[] _baseTemperatures;
     private readonly int?[] _codeOverrides;
     private readonly double?[] _temperatureOverrides;
+    private readonly long[] _resettingUntil; // Environment.TickCount64 기준. 0이면 리셋중이 아님
     private readonly Queue<byte[]> _garbage = new();
+    private readonly SemaphoreSlim _writeLock = new(1, 1); // 나눠 보내는 프레임 사이에 명령 응답이 끼지 않게
 
     private int _sequence;
     private long _silentUntil;          // Environment.TickCount64 기준. 이 시각 전까지 보내지 않음
@@ -45,6 +53,7 @@ public sealed class FakeCrpBoard
         _baseTemperatures = new double[n];
         _codeOverrides = new int?[n];
         _temperatureOverrides = new double?[n];
+        _resettingUntil = new long[n];
         for (int i = 0; i < n; i++)
         {
             _baseTemperatures[i] = 22.0 + _random.NextDouble() * 6.0; // 22~28℃
@@ -103,6 +112,31 @@ public sealed class FakeCrpBoard
         }
     }
 
+    /// <summary>
+    /// 앱이 보낸 명령 하나를 처리합니다. 고정한 상태 코드(연기 등)는 리셋으로 풀리고, 고정한 온도는 그대로 남습니다
+    /// (열이 남아 있으면 리셋해도 다시 화재가 되는 상황).
+    /// </summary>
+    /// <returns>보낼 응답. 송신을 멈췄거나 모르는 명령이면 null</returns>
+    public string? HandleCommand(string command)
+    {
+        string prefix = $"[{Board.BoardId}RSR";
+        if (Silent || command.Length != prefix.Length + 5 || !command.StartsWith(prefix, StringComparison.Ordinal) || command[^1] != ']') return null;
+        if (!int.TryParse(command.AsSpan(prefix.Length, 2), NumberStyles.None, CultureInfo.InvariantCulture, out int bay)
+            || !int.TryParse(command.AsSpan(prefix.Length + 2, 2), NumberStyles.None, CultureInfo.InvariantCulture, out int level)
+            || bay < 1 || bay > Board.BayCount || level >= Board.LevelCount)
+        {
+            return null;
+        }
+
+        int index = (bay - 1) * Board.LevelCount + level;
+        lock (_gate)
+        {
+            _codeOverrides[index] = null;
+            _resettingUntil[index] = Environment.TickCount64 + ResettingMilliseconds;
+        }
+        return $"({command[1..^1]})";
+    }
+
     public void Drop(int seconds) => Interlocked.Exchange(ref _dropSeconds, Math.Max(1, seconds));
 
     public void SetSilent(int seconds)
@@ -124,7 +158,8 @@ public sealed class FakeCrpBoard
             for (int i = 0; i < n; i++)
             {
                 double temperature = _temperatureOverrides[i] ?? _baseTemperatures[i] + (_random.NextDouble() - 0.5) * 0.6;
-                points[i] = new SimPoint(temperature, _codeOverrides[i] ?? 0);
+                bool resetting = Environment.TickCount64 < _resettingUntil[i];
+                points[i] = new SimPoint(temperature, _codeOverrides[i] ?? (resetting ? 5 : 0));
             }
             sequence = _sequence++;
         }
@@ -166,7 +201,7 @@ public sealed class FakeCrpBoard
 
             using var sessionCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             var stream = client.GetStream();
-            var reader = DrainIncomingAsync(stream, sessionCts);
+            var reader = ReadCommandsAsync(stream, sessionCts);
             int dropSeconds = 0;
 
             try
@@ -209,13 +244,21 @@ public sealed class FakeCrpBoard
             if (!Silent)
             {
                 byte[] bytes = Encoding.ASCII.GetBytes(BuildFrame());
-                if (Fragmented)
+                await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+                try
                 {
-                    await WriteFragmentedAsync(stream, bytes, cancellationToken).ConfigureAwait(false);
+                    if (Fragmented)
+                    {
+                        await WriteFragmentedAsync(stream, bytes, cancellationToken).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        await stream.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
+                    }
                 }
-                else
+                finally
                 {
-                    await stream.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
+                    _writeLock.Release();
                 }
                 Interlocked.Increment(ref _framesSent);
             }
@@ -245,16 +288,34 @@ public sealed class FakeCrpBoard
         lock (_gate) return _garbage.TryDequeue(out data!);
     }
 
-    /// <summary>앱이 보내는 데이터는 읽어 버리고, 앱이 연결을 닫으면 송신 루프도 끝낸다.</summary>
-    private static async Task DrainIncomingAsync(NetworkStream stream, CancellationTokenSource sessionCts)
+    /// <summary>앱이 보내는 명령을 처리하고, 앱이 연결을 닫으면 송신 루프도 끝낸다.</summary>
+    private async Task ReadCommandsAsync(NetworkStream stream, CancellationTokenSource sessionCts)
     {
         var buffer = new byte[1024];
+        var extractor = new DelimitedFrameExtractor((byte)'[', (byte)']', maxFrameLength: 1024);
+        var commands = new List<byte[]>();
         try
         {
             while (!sessionCts.IsCancellationRequested)
             {
                 int read = await stream.ReadAsync(buffer, sessionCts.Token).ConfigureAwait(false);
                 if (read <= 0) break;
+
+                commands.Clear();
+                extractor.Push(buffer.AsSpan(0, read), commands);
+                foreach (byte[] command in commands)
+                {
+                    if (HandleCommand(Encoding.ASCII.GetString(command)) is not { } response) continue;
+                    await _writeLock.WaitAsync(sessionCts.Token).ConfigureAwait(false);
+                    try
+                    {
+                        await stream.WriteAsync(Encoding.ASCII.GetBytes(response), sessionCts.Token).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        _writeLock.Release();
+                    }
+                }
             }
         }
         catch (Exception)

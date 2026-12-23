@@ -3,6 +3,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FireDetectionTemplate.Models.Configuration;
 using FireDetectionTemplate.Models.Monitoring;
+using FireDetectionTemplate.Models.Reception;
+using FireDetectionTemplate.Services.Communication.Commands;
+using FireDetectionTemplate.Services.Dialogs;
 using FireDetectionTemplate.Services.Monitoring;
 using FireDetectionTemplate.ViewModels.Alarms;
 using FireDetectionTemplate.ViewModels.Monitoring;
@@ -30,10 +33,14 @@ public sealed record SelectedCellInfo(
 public sealed partial class OverviewViewModel : ObservableObject
 {
     private readonly TimeProvider _timeProvider;
+    private readonly IDetectorResetService _resetService;
+    private readonly IDialogService _dialog;
 
-    public OverviewViewModel(MonitoringBoardViewModel board, TimeProvider timeProvider)
+    public OverviewViewModel(MonitoringBoardViewModel board, TimeProvider timeProvider, IDetectorResetService resetService, IDialogService dialog)
     {
         Board = board;
+        _resetService = resetService;
+        _dialog = dialog;
         _timeProvider = timeProvider;
         board.Refreshed += (_, _) => OnBoardRefreshed();
     }
@@ -65,7 +72,12 @@ public sealed partial class OverviewViewModel : ObservableObject
     private int _selectedIndex = -1;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ResetDetectorCommand))]
     private SelectedCellInfo? _selectedCell;
+
+    /// <summary>마지막 감지기 리셋의 진행·결과 (없으면 null). 다른 칸을 골라도 헷갈리지 않게 위치를 함께 적습니다.</summary>
+    [ObservableProperty]
+    private string? _resetStatusText;
 
     [RelayCommand]
     public void OpenZone(ZoneMonitorViewModel? zone)
@@ -167,6 +179,52 @@ public sealed partial class OverviewViewModel : ObservableObject
         TrendRequested?.Invoke(this, new ZoneRequestedEventArgs(zone.ZoneId, new Models.Reception.DetectorLocation(zone.ZoneId, cell.Bay, cell.Level)));
     }
 
+    /// <summary>
+    /// 선택한 감지기에 리셋 명령을 보냅니다. 화면의 상태는 바꾸지 않습니다 (감지기가 정상 값을 보내야 화재가 풀림).
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanResetDetector))]
+    private async Task ResetDetectorAsync()
+    {
+        if (DetailZone is not { } zone || SelectedIndex < 0 || SelectedIndex >= zone.Cells.Length) return;
+
+        // 확인 창이 떠 있는 동안 선택이나 구역 설정이 바뀌어도, 확인한 그 감지기에만 보낸다.
+        var cell = zone.Cells[SelectedIndex];
+        var config = zone.Config;
+        var location = new DetectorLocation(zone.ZoneId, cell.Bay, cell.Level);
+        string place = $"{cell.Bay}연 {cell.Level}단";
+
+        string warning = cell.Status == DetectorStatus.Alarm
+            ? "지금 화재 상태입니다. 현장을 먼저 확인하세요.\n"
+            : "";
+        bool confirmed = await _dialog.ShowConfirmAsync(
+            "감지기 리셋",
+            $"{zone.Name}, {place} 감지기를 리셋할까요?\n\n{warning}리셋하는 동안에는 이 감지기가 화재를 감지하지 못할 수 있습니다.",
+            confirmText: "리셋",
+            isDanger: true);
+        if (!confirmed) return;
+
+        if (Board.Find(location.ZoneId) is not { } current || !HasSamePlacement(current.Config, config))
+        {
+            ResetStatusText = $"{place}: 구역 설정이 바뀌어 보내지 않았습니다.";
+            return;
+        }
+
+        ResetStatusText = $"{place}: 리셋 명령을 보내고 응답을 기다리는 중…";
+        var outcome = await _resetService.ResetAsync(location);
+        ResetStatusText = $"{place}: " + outcome switch
+        {
+            DeviceCommandOutcome.Acknowledged => "보드가 리셋 명령을 받았습니다. 감지기가 정상 값을 보내면 상태가 바뀝니다.",
+            DeviceCommandOutcome.NoResponse => "보드가 응답하지 않습니다. 리셋됐는지 알 수 없습니다.",
+            DeviceCommandOutcome.NotConnected => "보드가 연결되어 있지 않아 보내지 않았습니다.",
+            _ => "리셋 명령을 보내지 못했습니다. 자세한 내용은 로그를 확인하세요.",
+        };
+    }
+
+    private bool CanResetDetector() => SelectedCell is { DeviceOffline: false, Status: not DetectorStatus.Unknown };
+
+    private static bool HasSamePlacement(ZoneConfig a, ZoneConfig b)
+        => a.BayCount == b.BayCount && a.LevelCount == b.LevelCount && a.ChannelId == b.ChannelId && a.BoardIds.SequenceEqual(b.BoardIds);
+
     [RelayCommand]
     private void ShowBoard()
     {
@@ -174,7 +232,11 @@ public sealed partial class OverviewViewModel : ObservableObject
         SelectedIndex = -1;
     }
 
-    partial void OnSelectedIndexChanged(int value) => UpdateSelectedCell();
+    partial void OnSelectedIndexChanged(int value)
+    {
+        UpdateSelectedCell();
+        if (!ResetDetectorCommand.IsRunning) ResetStatusText = null;
+    }
 
     private void OnBoardRefreshed()
     {

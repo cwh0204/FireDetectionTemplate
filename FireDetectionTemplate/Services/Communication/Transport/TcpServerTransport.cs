@@ -145,7 +145,8 @@ public sealed class TcpServerTransport : IChannelTransport
         {
             ConfigureKeepAlive(client.Client, remote);
 
-            var session = new TransportSession(_channelId, remote, () => TryCancel(sessionCts));
+            var session = new TransportSession(_channelId, remote, () => TryCancel(sessionCts),
+                (data, token) => client.GetStream().WriteAsync(data, token).AsTask());
 
             ISessionReceiver receiver;
             try

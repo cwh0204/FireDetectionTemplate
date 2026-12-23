@@ -53,7 +53,7 @@ public sealed class CrpFrameParser : IFrameParser
         if (comma < 0)
         {
             return IsCommandResponse(content)
-                ? FrameParseResult.Ignored("장비 명령 응답")
+                ? FrameParseResult.Response(Encoding.ASCII.GetString(content))
                 : FrameParseResult.Invalid("헤더 구분자(,)가 없음");
         }
 

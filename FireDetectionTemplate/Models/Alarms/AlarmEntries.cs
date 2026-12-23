@@ -47,6 +47,9 @@ public enum OperatorActionKind
 
     /// <summary>조회 화면에서 지난 이벤트를 삭제</summary>
     EventsDeleted,
+
+    /// <summary>구역 상세에서 감지기 하나에 리셋 명령을 보냄</summary>
+    DetectorReset,
 }
 
 /// <summary>

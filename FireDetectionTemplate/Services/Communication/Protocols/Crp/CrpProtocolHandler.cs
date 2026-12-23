@@ -1,4 +1,6 @@
 using FireDetectionTemplate.Models.Configuration;
+using FireDetectionTemplate.Models.Reception;
+using FireDetectionTemplate.Services.Communication.Commands;
 using FireDetectionTemplate.Services.Communication.Framing;
 
 namespace FireDetectionTemplate.Services.Communication.Protocols.Crp;
@@ -15,4 +17,6 @@ public sealed class CrpProtocolHandler : IProtocolHandler
     public IFrameExtractor CreateExtractor() => new DelimitedFrameExtractor((byte)'(', (byte)')');
 
     public ILocationMapper CreateMapper(MonitoringConfig config) => new CrpLocationMapper(config);
+
+    public DeviceCommand? CreateResetCommand(MonitoringConfig config, DetectorLocation location) => CrpCommands.ResetDetector(config, location);
 }

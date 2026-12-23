@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using FireDetectionTemplate.Models.Configuration;
 using FireDetectionTemplate.Models.Reception;
+using FireDetectionTemplate.Services.Communication.Commands;
 using FireDetectionTemplate.Services.Communication.Framing;
 using FireDetectionTemplate.Services.Communication.Protocols;
 using FireDetectionTemplate.Services.Communication.Transport;
@@ -139,6 +140,44 @@ public sealed class ChannelReceiver : ITransportHandler
     public ISessionReceiver OpenSession(TransportSession session)
         => new Session(this, session, _protocol.CreateExtractor(), _timeProvider);
 
+    /// <summary>
+    /// 연결된 장비에 명령을 보내고 응답을 기다립니다. 그 장비의 연결이 없으면 보내지 않습니다.
+    /// </summary>
+    public async Task<DeviceCommandOutcome> SendCommandAsync(DeviceCommand command, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        if (!_sessionBySource.TryGetValue(command.SourceId, out var session) || session.IsClosed)
+            return DeviceCommandOutcome.NotConnected;
+
+        // 응답이 전송 완료보다 먼저 처리될 수 있으므로 보내기 전에 기다릴 준비를 한다.
+        var pending = new PendingCommand(command.ExpectedResponse);
+        session.AddPending(pending);
+        using var limit = new CancellationTokenSource(timeout, _timeProvider);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, cancellationToken);
+        try
+        {
+            await session.Transport.SendAsync(command.Payload, linked.Token).ConfigureAwait(false);
+            _logger.LogInformation("[{Channel}] 장비 {Source}({Remote})에 명령 전송: {Command}",
+                Name, command.SourceId, session.Transport.RemoteEndPoint, System.Text.Encoding.ASCII.GetString(command.Payload));
+
+            bool answered = await pending.Completion.Task.WaitAsync(linked.Token).ConfigureAwait(false);
+            return answered ? DeviceCommandOutcome.Acknowledged : DeviceCommandOutcome.Failed;
+        }
+        catch (OperationCanceledException) when (limit.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning("[{Channel}] 장비 {Source}: {Seconds}초 안에 명령 응답이 없음", Name, command.SourceId, timeout.TotalSeconds);
+            return DeviceCommandOutcome.NoResponse;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "[{Channel}] 장비 {Source}: 명령 전송 실패", Name, command.SourceId);
+            return DeviceCommandOutcome.Failed;
+        }
+        finally
+        {
+            session.RemovePending(pending);
+        }
+    }
+
     private async ValueTask ProcessFrameAsync(Session session, byte[] bytes, CancellationToken cancellationToken)
     {
         var raw = new RawFrame(_channel.Id, session.Transport.RemoteEndPoint, _timeProvider.GetUtcNow(), bytes);
@@ -153,7 +192,10 @@ public sealed class ChannelReceiver : ITransportHandler
         switch (result.Status)
         {
             case FrameParseStatus.Ignored:
-                _logger.LogDebug("[{Channel}] {Remote} {Reason}: {Frame}", Name, raw.RemoteEndPoint, result.Reason, raw.ToDisplayText());
+                // 명령을 보내고 기다리는 중이면 예상과 다른 응답도 확인할 수 있게 Information으로 남긴다.
+                bool awaited = result.CommandResponse is { } response && session.CompletePending(response);
+                _logger.Log(awaited ? LogLevel.Information : LogLevel.Debug,
+                    "[{Channel}] {Remote} {Reason}: {Frame}", Name, raw.RemoteEndPoint, result.Reason, raw.ToDisplayText());
                 return;
 
             case FrameParseStatus.Invalid:
@@ -261,11 +303,18 @@ public sealed class ChannelReceiver : ITransportHandler
     private static string SuppressedText(int suppressed)
         => suppressed > 0 ? $" (직전 로그 뒤 같은 내용 {suppressed}건 생략)" : "";
 
+    /// <summary>응답을 기다리는 명령 하나. 응답이 오면 true, 연결이 끊기면 false로 끝난다.</summary>
+    private sealed record PendingCommand(string ExpectedResponse)
+    {
+        public TaskCompletionSource<bool> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
     /// <summary>연결 하나의 수신 상태 (미완성 프레임, 로그 제한, 이 연결로 들어온 장비 ID).</summary>
     private sealed class Session(ChannelReceiver owner, TransportSession transport, IFrameExtractor extractor, TimeProvider timeProvider)
         : ISessionReceiver
     {
         private readonly List<byte[]> _frames = [];
+        private readonly List<PendingCommand> _pending = [];
         private int _closed;
 
         public TransportSession Transport { get; } = transport;
@@ -278,6 +327,32 @@ public sealed class ChannelReceiver : ITransportHandler
         public LogThrottle SkippedPointThrottle { get; } = new(timeProvider, LogInterval);
 
         public bool IsClosed => Volatile.Read(ref _closed) == 1;
+
+        public void AddPending(PendingCommand command)
+        {
+            lock (_pending)
+            {
+                if (IsClosed) command.Completion.TrySetResult(false);
+                else _pending.Add(command);
+            }
+        }
+
+        public void RemovePending(PendingCommand command)
+        {
+            lock (_pending) _pending.RemoveAll(p => ReferenceEquals(p, command));
+        }
+
+        /// <summary>응답과 짝이 맞는 명령을 끝낸다.</summary>
+        /// <returns>기다리던 명령이 하나라도 있었으면 true (짝이 맞지 않아도)</returns>
+        public bool CompletePending(string response)
+        {
+            lock (_pending)
+            {
+                _pending.Find(p => !p.Completion.Task.IsCompleted && response.StartsWith(p.ExpectedResponse, StringComparison.Ordinal))
+                    ?.Completion.TrySetResult(true);
+                return _pending.Count > 0;
+            }
+        }
 
         public async ValueTask OnReceivedAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
         {
@@ -308,6 +383,10 @@ public sealed class ChannelReceiver : ITransportHandler
         public void Dispose()
         {
             if (Interlocked.Exchange(ref _closed, 1) == 1) return;
+            lock (_pending)
+            {
+                foreach (var command in _pending) command.Completion.TrySetResult(false);
+            }
             owner.OnSessionClosed(this);
         }
     }

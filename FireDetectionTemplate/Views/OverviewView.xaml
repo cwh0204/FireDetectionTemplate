@@ -453,10 +453,22 @@
                                        Text="{Binding SelectedCell.DeviceText}" />
                         </Grid>
                         <Button Height="46"
-                                Margin="22,0,22,20"
+                                Margin="22,0,22,10"
                                 Command="{Binding ShowTrendCommand}"
                                 Content="온도 추이 보기"
                                 Style="{StaticResource PrimaryButtonStyle}" />
+                        <Button Height="46"
+                                Margin="22,0"
+                                Command="{Binding ResetDetectorCommand}"
+                                Content="감지기 리셋"
+                                Style="{StaticResource SecondaryButtonStyle}" />
+                        <TextBlock Margin="22,10,22,0"
+                                   FontSize="14"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Text="{Binding ResetStatusText}"
+                                   TextWrapping="Wrap"
+                                   Visibility="{Binding ResetStatusText, Converter={StaticResource NullToVis}}" />
+                        <Border Height="20" />
                     </StackPanel>
 
                     <Border Padding="22,14,22,12"

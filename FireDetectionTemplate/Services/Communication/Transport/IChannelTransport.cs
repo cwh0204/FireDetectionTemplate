@@ -40,7 +40,9 @@ public interface ISessionReceiver : IDisposable
 /// <summary>
 /// 전송 계층의 연결 하나입니다.
 /// </summary>
-public sealed class TransportSession(int channelId, string remoteEndPoint, Action close)
+/// <param name="send">데이터를 보내는 방법. 보내기를 지원하지 않는 전송 방식이면 null</param>
+public sealed class TransportSession(
+    int channelId, string remoteEndPoint, Action close, Func<ReadOnlyMemory<byte>, CancellationToken, Task>? send = null)
 {
     public int ChannelId { get; } = channelId;
 
@@ -49,6 +51,12 @@ public sealed class TransportSession(int channelId, string remoteEndPoint, Actio
 
     /// <summary>이 연결을 닫습니다 (같은 장비가 새로 접속해 이전 연결을 정리할 때 등). 여러 번 불러도 됩니다.</summary>
     public void Close() => close();
+
+    /// <summary>이 연결의 장비로 데이터를 보냅니다.</summary>
+    /// <exception cref="NotSupportedException">보내기를 지원하지 않는 전송 방식</exception>
+    /// <exception cref="Exception">연결이 끊긴 경우 등 전송 실패</exception>
+    public Task SendAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
+        => send?.Invoke(data, cancellationToken) ?? throw new NotSupportedException("이 전송 방식은 보내기를 지원하지 않습니다.");
 
     public override string ToString() => RemoteEndPoint;
 }

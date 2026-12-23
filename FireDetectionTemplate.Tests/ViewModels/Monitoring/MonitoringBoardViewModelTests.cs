@@ -2,7 +2,9 @@ using System.Text;
 using FireDetectionTemplate.Models.Configuration;
 using FireDetectionTemplate.Models.Monitoring;
 using FireDetectionTemplate.Models.Reception;
+using FireDetectionTemplate.Services.Communication.Commands;
 using FireDetectionTemplate.Services.Communication.Protocols.Crp;
+using FireDetectionTemplate.Services.Dialogs;
 using FireDetectionTemplate.Services.Monitoring;
 using FireDetectionTemplate.Tests.TestSupport;
 using FireDetectionTemplate.ViewModels;
@@ -23,6 +25,8 @@ public class MonitoringBoardViewModelTests
     private readonly MonitoringStateEngine _engine = new(new DetectorEvaluator());
     private readonly FixedTimeProvider _time = new(T0);
     private readonly ListLogger _log = new();
+    private readonly FakeResets _resets = new();
+    private readonly FakeDialogs _dialogs = new();
 
     private static MonitoringConfig Config(params ZoneConfig[] zones)
         => new([CrpChannel()], zones.Length > 0 ? zones : [Zone1(), Zone2()], ThresholdSettings.Default);
@@ -221,7 +225,7 @@ public class MonitoringBoardViewModelTests
     {
         Apply(Config());
         var board = CreateBoard();
-        var overview = new OverviewViewModel(board, _time);
+        var overview = new OverviewViewModel(board, _time, _resets, _dialogs);
         Send((5, 3, ReportedCondition.SmokeDetected, 27.5));
         board.Refresh();
         var zone = board.Zones[0];
@@ -260,7 +264,7 @@ public class MonitoringBoardViewModelTests
     {
         Apply(Config());
         var board = CreateBoard();
-        var overview = new OverviewViewModel(board, _time);
+        var overview = new OverviewViewModel(board, _time, _resets, _dialogs);
         Send((5, 3, ReportedCondition.SmokeDetected, 27.5), (2, 0, ReportedCondition.Fault, null));
         board.Refresh();
         var zone = board.Zones[0];
@@ -302,7 +306,7 @@ public class MonitoringBoardViewModelTests
     {
         Apply(Config());
         var board = CreateBoard();
-        var overview = new OverviewViewModel(board, _time);
+        var overview = new OverviewViewModel(board, _time, _resets, _dialogs);
         overview.OpenZone(board.Zones[0]);
         (overview.GotoBay, overview.GotoLevel) = (bay, level);
 
@@ -320,12 +324,144 @@ public class MonitoringBoardViewModelTests
     public void 칸_설명은_위치와_온도와_상태를_보여준다(DetectorStatus status, bool deviceOffline, string expected)
         => Assert.Equal(expected, ZoneMonitorViewModel.CellText(new DetectorCellView(85, 3, status, DetectorCause.None, 28.4, T0, deviceOffline)));
 
+    // ------------------------------------------------------------------ 감지기 리셋
+
+    private (MonitoringBoardViewModel Board, OverviewViewModel Overview) OpenFire()
+    {
+        Apply(Config());
+        var board = CreateBoard();
+        var overview = new OverviewViewModel(board, _time, _resets, _dialogs);
+        Send((5, 3, ReportedCondition.SmokeDetected, 27.5));
+        board.Refresh();
+        overview.OpenZone(board.Zones[0]);
+        return (board, overview);
+    }
+
+    [Fact]
+    public async Task 감지기_리셋은_확인을_받고_보내며_화재_표시는_그대로_둔다()
+    {
+        var (board, overview) = OpenFire();
+
+        await overview.ResetDetectorCommand.ExecuteAsync(null);
+
+        Assert.Equal([new DetectorLocation(1, 5, 3)], _resets.Requests);
+        Assert.Contains("1라인, 5연 3단", _dialogs.LastMessage);
+        Assert.Contains("지금 화재 상태", _dialogs.LastMessage);
+        Assert.StartsWith("5연 3단: 보드가 리셋 명령을 받았습니다", overview.ResetStatusText);
+        board.Refresh();
+        Assert.Equal(DetectorStatus.Alarm, overview.SelectedCell!.Status);
+
+        overview.SelectedIndex = 0;
+        Assert.Null(overview.ResetStatusText);
+    }
+
+    [Fact]
+    public async Task 리셋_확인을_취소하면_보내지_않는다()
+    {
+        var (_, overview) = OpenFire();
+        _dialogs.OnConfirm = () => false;
+
+        await overview.ResetDetectorCommand.ExecuteAsync(null);
+
+        Assert.Empty(_resets.Requests);
+        Assert.Null(overview.ResetStatusText);
+    }
+
+    [Fact]
+    public async Task 확인하는_동안_다른_칸을_골라도_처음_고른_감지기만_리셋한다()
+    {
+        var (_, overview) = OpenFire();
+        _dialogs.OnConfirm = () =>
+        {
+            overview.SelectedIndex = 0;
+            return true;
+        };
+
+        await overview.ResetDetectorCommand.ExecuteAsync(null);
+
+        Assert.Equal([new DetectorLocation(1, 5, 3)], _resets.Requests);
+        Assert.StartsWith("5연 3단:", overview.ResetStatusText);
+    }
+
+    [Fact]
+    public async Task 확인하는_동안_구역_배치가_바뀌면_보내지_않는다()
+    {
+        var (board, overview) = OpenFire();
+        _dialogs.OnConfirm = () =>
+        {
+            Apply(Config(Zone1(bays: 20), Zone2()));
+            board.Refresh();
+            return true;
+        };
+
+        await overview.ResetDetectorCommand.ExecuteAsync(null);
+
+        Assert.Empty(_resets.Requests);
+        Assert.Contains("설정이 바뀌어", overview.ResetStatusText);
+    }
+
+    [Theory]
+    [InlineData(DeviceCommandOutcome.NoResponse, "응답하지 않습니다")]
+    [InlineData(DeviceCommandOutcome.NotConnected, "연결되어 있지 않아")]
+    [InlineData(DeviceCommandOutcome.Failed, "보내지 못했습니다")]
+    public async Task 리셋이_안_되면_이유를_보여준다(DeviceCommandOutcome outcome, string expected)
+    {
+        var (_, overview) = OpenFire();
+        _resets.Outcome = outcome;
+
+        await overview.ResetDetectorCommand.ExecuteAsync(null);
+
+        Assert.Contains(expected, overview.ResetStatusText);
+    }
+
+    [Fact]
+    public void 수신_전이거나_보드가_끊긴_감지기는_리셋할_수_없다()
+    {
+        var (board, overview) = OpenFire();
+        Assert.True(overview.ResetDetectorCommand.CanExecute(null));
+
+        overview.SelectedIndex = board.Zones[0].IndexOf(17, 0); // 보드 002는 아직 안 보냄
+        Assert.False(overview.ResetDetectorCommand.CanExecute(null));
+
+        overview.SelectedIndex = board.Zones[0].IndexOf(5, 3);
+        _time.Advance(TimeSpan.FromMinutes(1));
+        _engine.CheckDevices(_time.GetUtcNow());
+        board.Refresh();
+        Assert.False(overview.ResetDetectorCommand.CanExecute(null));
+    }
+
+    private sealed class FakeResets : IDetectorResetService
+    {
+        public List<DetectorLocation> Requests { get; } = [];
+        public DeviceCommandOutcome Outcome { get; set; } = DeviceCommandOutcome.Acknowledged;
+
+        public Task<DeviceCommandOutcome> ResetAsync(DetectorLocation location, CancellationToken cancellationToken = default)
+        {
+            Requests.Add(location);
+            return Task.FromResult(Outcome);
+        }
+    }
+
+    private sealed class FakeDialogs : IDialogService
+    {
+        public Func<bool> OnConfirm { get; set; } = () => true;
+        public string LastMessage { get; private set; } = "";
+
+        public Task ShowAlertAsync(string title, string message, string confirmText = "확인") => Task.CompletedTask;
+
+        public Task<bool> ShowConfirmAsync(string title, string message, string confirmText = "확인", string cancelText = "취소", bool isDanger = false)
+        {
+            LastMessage = message;
+            return Task.FromResult(OnConfirm());
+        }
+    }
+
     [Fact]
     public void 다른_구역을_열면_칸_선택을_지운다()
     {
         Apply(Config());
         var board = CreateBoard();
-        var overview = new OverviewViewModel(board, _time);
+        var overview = new OverviewViewModel(board, _time, _resets, _dialogs);
         overview.OpenZone(board.Zones[0]);
         overview.SelectedIndex = 3;
 
@@ -341,7 +477,7 @@ public class MonitoringBoardViewModelTests
     {
         Apply(Config());
         var board = CreateBoard();
-        var overview = new OverviewViewModel(board, _time);
+        var overview = new OverviewViewModel(board, _time, _resets, _dialogs);
         overview.OpenZone(board.Zones[0]);
 
         overview.TabZone = null;
@@ -354,7 +490,7 @@ public class MonitoringBoardViewModelTests
     {
         Apply(Config());
         var board = CreateBoard();
-        var overview = new OverviewViewModel(board, _time);
+        var overview = new OverviewViewModel(board, _time, _resets, _dialogs);
         overview.OpenZone(board.Zones[0]);
 
         Apply(Config(Zone2()));

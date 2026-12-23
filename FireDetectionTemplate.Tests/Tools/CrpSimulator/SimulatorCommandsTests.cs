@@ -120,6 +120,36 @@ public class SimulatorCommandsTests
     }
 
     [Fact]
+    public void 리셋_명령에_응답하고_연기는_풀리지만_고정한_온도는_남는다()
+    {
+        _commands.Execute("smoke 1 17 3");
+        _commands.Execute("heat 1 17 4 70");
+
+        Assert.Equal("(102RSR0103)", Board("102").HandleCommand("[102RSR0103]"));
+        Assert.Equal("(102RSR0104)", Board("102").HandleCommand("[102RSR0104]"));
+
+        Assert.Equal(ReportedCondition.Transient, ReadPoint("102", 3).Condition);
+        Assert.Equal(1, Board("102").OverrideCount); // 온도만 남음
+    }
+
+    [Theory]
+    [InlineData("[101RSR0103]")] // 다른 보드
+    [InlineData("[102RSR1703]")] // 17연
+    [InlineData("[102RSR0113]")] // 13단 (0~12)
+    [InlineData("[102RSR01]")]
+    [InlineData("[102RSTA]")]
+    public void 모르는_명령에는_응답하지_않는다(string command)
+        => Assert.Null(Board("102").HandleCommand(command));
+
+    [Fact]
+    public void 송신을_멈춘_보드는_리셋에도_응답하지_않는다()
+    {
+        _commands.Execute("silent 102 30");
+
+        Assert.Null(Board("102").HandleCommand("[102RSR0103]"));
+    }
+
+    [Fact]
     public void 빈_입력은_아무것도_하지_않는다()
     {
         Assert.Equal(string.Empty, _commands.Execute("   "));

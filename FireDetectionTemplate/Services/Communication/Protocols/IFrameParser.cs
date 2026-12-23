@@ -26,9 +26,11 @@ public enum FrameParseStatus
 
 /// <param name="Message"><see cref="FrameParseStatus.Data"/>일 때만 값이 있음</param>
 /// <param name="Reason">버리거나 무시한 이유 (로그용)</param>
-public sealed record FrameParseResult(FrameParseStatus Status, DeviceMessage? Message, string? Reason)
+/// <param name="CommandResponse">장비 명령 응답이면 그 내용 (보낸 명령과 짝을 맞추는 데 씀)</param>
+public sealed record FrameParseResult(FrameParseStatus Status, DeviceMessage? Message, string? Reason, string? CommandResponse = null)
 {
     public static FrameParseResult Data(DeviceMessage message) => new(FrameParseStatus.Data, message, null);
     public static FrameParseResult Ignored(string reason) => new(FrameParseStatus.Ignored, null, reason);
+    public static FrameParseResult Response(string content) => new(FrameParseStatus.Ignored, null, "장비 명령 응답", content);
     public static FrameParseResult Invalid(string reason) => new(FrameParseStatus.Invalid, null, reason);
 }

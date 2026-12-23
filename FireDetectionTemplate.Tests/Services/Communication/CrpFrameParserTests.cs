@@ -21,6 +21,15 @@ public class CrpFrameParserTests
     }
 
     [Fact]
+    public void 리셋_응답은_내용을_함께_돌려준다()
+    {
+        var result = Parse("(007RSR0103)");
+
+        Assert.Equal((FrameParseStatus.Ignored, "007RSR0103"), (result.Status, result.CommandResponse));
+        Assert.Null(Parse("(bad)").CommandResponse);
+    }
+
+    [Fact]
     public void 정상_프레임_16연_13단()
     {
         var message = ParseData(CrpFrames.Build("001", 16, 13));

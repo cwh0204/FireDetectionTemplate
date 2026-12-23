@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using FireDetectionTemplate.Models;
 using FireDetectionTemplate.Services;
 using FireDetectionTemplate.Services.Alarms;
+using FireDetectionTemplate.Services.Communication.Commands;
 using FireDetectionTemplate.Services.Communication.Protocols;
 using FireDetectionTemplate.Services.Communication.Protocols.Crp;
 using FireDetectionTemplate.Services.Communication.Reception;
@@ -240,7 +241,10 @@ public partial class App : Application
         services.AddSingleton<IProtocolHandler, CrpProtocolHandler>();
         services.AddSingleton<IChannelTransportFactory, ChannelTransportFactory>();
         services.AddSingleton<IReceptionQueue, ReceptionQueue>();
-        services.AddHostedService<ReceptionHostedService>();
+        services.AddSingleton<ReceptionHostedService>();
+        services.AddHostedService(sp => sp.GetRequiredService<ReceptionHostedService>());
+        services.AddSingleton<IDeviceCommandSender>(sp => sp.GetRequiredService<ReceptionHostedService>()); // 수신 연결로 명령도 보냄
+        services.AddSingleton<IDetectorResetService, DetectorResetService>();
 
         // 판정·상태 관리 (이벤트 처리기는 추가 등록해 늘린다: 7단계 경보, 8단계 저장)
         services.AddSingleton<IDetectorEvaluator, DetectorEvaluator>();
