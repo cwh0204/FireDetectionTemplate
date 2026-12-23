@@ -57,10 +57,11 @@
 
         <!-- ============ 펼쳤을 때: 화재 경보 팝업 ============ -->
         <Grid Background="#660F172A" Visibility="{Binding IsFirePopupVisible, Converter={StaticResource BoolToVis}}">
-            <Border Width="1120"
+            <!--  창이 좁으면 폭을 따라 줄인다 (버튼이 창 밖으로 나가지 않게)  -->
+            <Border MaxWidth="1120"
                     MaxHeight="760"
                     Margin="40"
-                    HorizontalAlignment="Center"
+                    HorizontalAlignment="Stretch"
                     VerticalAlignment="Center"
                     Background="{StaticResource SurfaceBrush}"
                     BorderBrush="{StaticResource DetectorAlarmBrush}"
@@ -137,11 +138,11 @@
                                     <Border Style="{StaticResource FireRowBorderStyle}">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="140" />
-                                                <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="130" />
+                                                <ColumnDefinition Width="5*" />
+                                                <ColumnDefinition Width="2*" />
                                                 <ColumnDefinition Width="80" />
-                                                <ColumnDefinition Width="230" />
+                                                <ColumnDefinition Width="4*" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <TextBlock VerticalAlignment="Center"
@@ -155,12 +156,15 @@
                                                        FontWeight="Bold"
                                                        Foreground="{StaticResource TextPrimaryBrush}"
                                                        Text="{Binding LocationText}"
-                                                       TextTrimming="CharacterEllipsis" />
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTip="{Binding LocationText}" />
                                             <TextBlock Grid.Column="2"
                                                        VerticalAlignment="Center"
                                                        FontSize="16"
                                                        Foreground="{StaticResource TextPrimaryBrush}"
-                                                       Text="{Binding CauseText}" />
+                                                       Text="{Binding CauseText}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTip="{Binding CauseText}" />
                                             <TextBlock Grid.Column="3"
                                                        VerticalAlignment="Center"
                                                        FontSize="16"
@@ -169,7 +173,8 @@
                                             <TextBlock Grid.Column="4"
                                                        Style="{StaticResource FireRowStateTextStyle}"
                                                        Text="{Binding StateText}"
-                                                       TextTrimming="CharacterEllipsis" />
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTip="{Binding StateText}" />
                                             <StackPanel Grid.Column="5" Orientation="Horizontal">
                                                 <Button Margin="0,0,8,0"
                                                         Command="{Binding DataContext.ShowFireZoneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"

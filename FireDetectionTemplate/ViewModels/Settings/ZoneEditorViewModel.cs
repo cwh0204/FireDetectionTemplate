@@ -133,7 +133,7 @@ public sealed partial class ZoneEditorViewModel : ObservableObject
         for (int i = 0; i < Boards.Count; i++)
         {
             var (first, last) = CrpLimits.BayRangeOfBoard(i, bays);
-            Boards[i].Label = last >= first ? $"{i + 1}번 보드 ({first}~{last}연)" : $"{i + 1}번 보드 (연 범위 밖)";
+            Boards[i].Label = last >= first ? $"{i + 1}번 ({first}~{last}연)" : $"{i + 1}번 (연 범위 밖)";
         }
     }
 

@@ -10,7 +10,9 @@ public readonly record struct ZoneCardLayout(int Columns, int Rows, double CardW
 {
     public const double Gap = 16;
     public const double MinCardWidth = 400;
-    public const double MinCardHeight = 210;
+
+    /// <summary>이름, 배지 세 줄, 최고·평균 온도가 겹치지 않는 높이</summary>
+    public const double MinCardHeight = 244;
 
     /// <summary>
     /// 1~2개는 한 열(격자가 가로로 길어서 위아래로), 3~6개는 두 열, 그보다 많으면 세 열.

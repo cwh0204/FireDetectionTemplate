@@ -109,9 +109,9 @@
               Grid.Column="2"
               Visibility="{Binding SelectedSection, Converter={StaticResource EnumToVis}, ConverterParameter={x:Static settings:SettingsSection.Zones}}">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="340" />
+                <ColumnDefinition Width="2*" MaxWidth="340" />
                 <ColumnDefinition Width="16" />
-                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="3*" />
             </Grid.ColumnDefinitions>
 
             <!-- 구역 목록 -->
@@ -131,14 +131,17 @@
                                  Columns="3"
                                  DockPanel.Dock="Bottom">
                         <Button Margin="0,0,4,0"
+                                Padding="6,0"
                                 Command="{Binding MoveZoneUpCommand}"
                                 Content="위로"
                                 Style="{StaticResource SecondaryButtonStyle}" />
                         <Button Margin="4,0"
+                                Padding="6,0"
                                 Command="{Binding MoveZoneDownCommand}"
                                 Content="아래로"
                                 Style="{StaticResource SecondaryButtonStyle}" />
                         <Button Margin="4,0,0,0"
+                                Padding="6,0"
                                 Command="{Binding RemoveZoneCommand}"
                                 Content="삭제"
                                 Foreground="{StaticResource DangerFgBrush}"
@@ -155,7 +158,9 @@
                                         <TextBlock FontSize="15.5"
                                                    FontWeight="Bold"
                                                    Foreground="{StaticResource TextPrimaryBrush}"
-                                                   Text="{Binding Name}" />
+                                                   Text="{Binding Name}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding Name}" />
                                         <TextBlock Margin="0,3,0,0"
                                                    FontSize="13"
                                                    Foreground="{StaticResource TextSecondaryBrush}"
@@ -189,107 +194,119 @@
                     <ScrollViewer DataContext="{Binding SelectedZone}"
                                   VerticalScrollBarVisibility="Auto"
                                   Visibility="{Binding Converter={StaticResource NullToVis}}">
-                        <StackPanel MaxWidth="760" HorizontalAlignment="Left">
-                            <TextBlock Margin="0,0,0,18"
-                                       Style="{StaticResource CardTitleStyle}"
-                                       Text="구역 정보" />
+                        <!--  창이 좁으면 폭을 따라 줄고, 넓어도 760까지만  -->
+                        <Grid Margin="0,0,8,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition MaxWidth="760" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Margin="0,0,0,18"
+                                           Style="{StaticResource CardTitleStyle}"
+                                           Text="구역 정보" />
 
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="16" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-
-                                <StackPanel Grid.Row="0" Grid.Column="0">
-                                    <TextBlock Style="{StaticResource FormLabelStyle}" Text="이름" />
-                                    <TextBox x:Name="ZoneNameBox"
-                                             AutomationProperties.Name="구역 이름"
-                                             Style="{StaticResource FieldTextBox}"
-                                             Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
-                                </StackPanel>
-
-                                <StackPanel Grid.Row="0" Grid.Column="2">
-                                    <TextBlock Style="{StaticResource FormLabelStyle}" Text="감지기 종류" />
-                                    <ComboBox ItemTemplate="{StaticResource OptionNameTemplate}"
-                                              ItemsSource="{x:Static settings:ZoneEditorViewModel.DetectorKindOptions}"
-                                              SelectedValue="{Binding DetectorKind}"
-                                              SelectedValuePath="Value"
-                                              Style="{StaticResource FieldComboBox}" />
-                                </StackPanel>
-
-                                <StackPanel Grid.Row="1" Grid.Column="0">
-                                    <TextBlock Style="{StaticResource FormLabelStyle}" Text="통신 채널" />
-                                    <ComboBox ItemTemplate="{StaticResource ChannelNameTemplate}"
-                                              ItemsSource="{Binding DataContext.Channels, ElementName=Root}"
-                                              SelectedItem="{Binding Channel}"
-                                              Style="{StaticResource FieldComboBox}" />
-                                </StackPanel>
-
-                                <Grid Grid.Row="1" Grid.Column="2">
+                                <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="16" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0">
-                                        <TextBlock Style="{StaticResource FormLabelStyle}" Text="연 수 (1부터)" />
-                                        <TextBox x:Name="BayCountBox"
-                                                 AutomationProperties.Name="연 수"
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <StackPanel Grid.Row="0" Grid.Column="0">
+                                        <TextBlock Style="{StaticResource FormLabelStyle}" Text="이름" />
+                                        <TextBox x:Name="ZoneNameBox"
+                                                 AutomationProperties.Name="구역 이름"
                                                  Style="{StaticResource FieldTextBox}"
-                                                 Text="{Binding BayCountText, UpdateSourceTrigger=PropertyChanged}" />
+                                                 Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
-                                    <StackPanel Grid.Column="2">
-                                        <TextBlock Style="{StaticResource FormLabelStyle}" Text="단 수 (0부터, 최대 16)" />
-                                        <TextBox x:Name="LevelCountBox"
-                                                 AutomationProperties.Name="단 수"
-                                                 Style="{StaticResource FieldTextBox}"
-                                                 Text="{Binding LevelCountText, UpdateSourceTrigger=PropertyChanged}" />
+
+                                    <StackPanel Grid.Row="0" Grid.Column="2">
+                                        <TextBlock Style="{StaticResource FormLabelStyle}" Text="감지기 종류" />
+                                        <ComboBox ItemTemplate="{StaticResource OptionNameTemplate}"
+                                                  ItemsSource="{x:Static settings:ZoneEditorViewModel.DetectorKindOptions}"
+                                                  SelectedValue="{Binding DetectorKind}"
+                                                  SelectedValuePath="Value"
+                                                  Style="{StaticResource FieldComboBox}" />
                                     </StackPanel>
+
+                                    <StackPanel Grid.Row="1" Grid.Column="0">
+                                        <TextBlock Style="{StaticResource FormLabelStyle}" Text="통신 채널" />
+                                        <ComboBox ItemTemplate="{StaticResource ChannelNameTemplate}"
+                                                  ItemsSource="{Binding DataContext.Channels, ElementName=Root}"
+                                                  SelectedItem="{Binding Channel}"
+                                                  Style="{StaticResource FieldComboBox}" />
+                                    </StackPanel>
+
+                                    <Grid Grid.Row="1" Grid.Column="2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Style="{StaticResource FormLabelStyle}" Text="연 수" />
+                                            <TextBox x:Name="BayCountBox"
+                                                     AutomationProperties.Name="연 수"
+                                                     Style="{StaticResource FieldTextBox}"
+                                                     Text="{Binding BayCountText, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Style="{StaticResource FormLabelStyle}" Text="단 수" />
+                                            <TextBox x:Name="LevelCountBox"
+                                                     AutomationProperties.Name="단 수"
+                                                     Style="{StaticResource FieldTextBox}"
+                                                     Text="{Binding LevelCountText, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <Border Grid.Row="2"
+                                            Grid.Column="0"
+                                            Grid.ColumnSpan="3"
+                                            Style="{StaticResource SummaryMetricCardStyle}">
+                                        <StackPanel>
+                                            <TextBlock FontSize="14.5"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{StaticResource PrimaryBrush}"
+                                                       Text="{Binding Summary, StringFormat=격자 크기: {0}}"
+                                                       TextWrapping="Wrap" />
+                                            <TextBlock Margin="0,4,0,0"
+                                                       Style="{StaticResource FormHintStyle}"
+                                                       Text="연은 1부터, 단은 0부터 셉니다. 단은 최대 16개입니다." />
+                                        </StackPanel>
+                                    </Border>
                                 </Grid>
 
-                                <Border Grid.Row="2"
-                                        Grid.Column="0"
-                                        Grid.ColumnSpan="3"
-                                        Style="{StaticResource SummaryMetricCardStyle}">
-                                    <TextBlock FontSize="14.5"
-                                               FontWeight="SemiBold"
-                                               Foreground="{StaticResource PrimaryBrush}"
-                                               Text="{Binding Summary, StringFormat=격자 크기: {0}}" />
-                                </Border>
-                            </Grid>
+                                <TextBlock Margin="0,28,0,4"
+                                           Style="{StaticResource CardTitleStyle}"
+                                           Text="CRP 보드 배치" />
+                                <TextBlock Margin="0,0,0,14"
+                                           Style="{StaticResource FormHintStyle}"
+                                           Text="{Binding BoardHint}" />
 
-                            <TextBlock Margin="0,28,0,4"
-                                       Style="{StaticResource CardTitleStyle}"
-                                       Text="CRP 보드 배치" />
-                            <TextBlock Margin="0,0,0,14"
-                                       Style="{StaticResource FormHintStyle}"
-                                       Text="{Binding BoardHint}" />
-
-                            <ItemsControl ItemsSource="{Binding Boards}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <UniformGrid Columns="3" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="{x:Type settings:BoardSlotViewModel}">
-                                        <StackPanel Margin="0,0,12,4">
-                                            <TextBlock Style="{StaticResource FormLabelStyle}" Text="{Binding Label}" />
-                                            <TextBox AutomationProperties.Name="{Binding Label}"
-                                                     MaxLength="3"
-                                                     Style="{StaticResource FieldTextBox}"
-                                                     Text="{Binding BoardId, UpdateSourceTrigger=PropertyChanged}" />
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
+                                <ItemsControl ItemsSource="{Binding Boards}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="3" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type settings:BoardSlotViewModel}">
+                                            <StackPanel Margin="0,0,12,4">
+                                                <TextBlock Style="{StaticResource FormLabelStyle}" Text="{Binding Label}" />
+                                                <TextBox AutomationProperties.Name="{Binding Label}"
+                                                         MaxLength="3"
+                                                         Style="{StaticResource FieldTextBox}"
+                                                         Text="{Binding BoardId, UpdateSourceTrigger=PropertyChanged}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Grid>
                     </ScrollViewer>
                 </Grid>
             </Border>
@@ -300,9 +317,9 @@
               Grid.Column="2"
               Visibility="{Binding SelectedSection, Converter={StaticResource EnumToVis}, ConverterParameter={x:Static settings:SettingsSection.Channels}}">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="340" />
+                <ColumnDefinition Width="2*" MaxWidth="340" />
                 <ColumnDefinition Width="16" />
-                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="3*" />
             </Grid.ColumnDefinitions>
 
             <!-- 채널 목록 -->
@@ -322,14 +339,17 @@
                                  Columns="3"
                                  DockPanel.Dock="Bottom">
                         <Button Margin="0,0,4,0"
+                                Padding="6,0"
                                 Command="{Binding MoveChannelUpCommand}"
                                 Content="위로"
                                 Style="{StaticResource SecondaryButtonStyle}" />
                         <Button Margin="4,0"
+                                Padding="6,0"
                                 Command="{Binding MoveChannelDownCommand}"
                                 Content="아래로"
                                 Style="{StaticResource SecondaryButtonStyle}" />
                         <Button Margin="4,0,0,0"
+                                Padding="6,0"
                                 Command="{Binding RemoveChannelCommand}"
                                 Content="삭제"
                                 Foreground="{StaticResource DangerFgBrush}"
@@ -345,7 +365,9 @@
                                     <TextBlock FontSize="15.5"
                                                FontWeight="Bold"
                                                Foreground="{StaticResource TextPrimaryBrush}"
-                                               Text="{Binding Name}" />
+                                               Text="{Binding Name}"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding Name}" />
                                     <TextBlock Margin="0,3,0,0"
                                                FontSize="13"
                                                Foreground="{StaticResource TextSecondaryBrush}"
@@ -370,93 +392,99 @@
                     <ScrollViewer DataContext="{Binding SelectedChannel}"
                                   VerticalScrollBarVisibility="Auto"
                                   Visibility="{Binding Converter={StaticResource NullToVis}}">
-                        <StackPanel MaxWidth="760" HorizontalAlignment="Left">
-                            <DockPanel Margin="0,0,0,18">
-                                <StackPanel VerticalAlignment="Center"
-                                            DockPanel.Dock="Right"
-                                            Orientation="Horizontal">
-                                    <TextBlock Margin="0,0,10,0"
-                                               VerticalAlignment="Center"
-                                               FontSize="14"
-                                               FontWeight="SemiBold"
-                                               Foreground="{StaticResource TextSecondaryBrush}"
-                                               Text="사용" />
-                                    <CheckBox IsChecked="{Binding IsEnabled}" Style="{StaticResource ModernToggleSwitchStyle}" />
-                                </StackPanel>
-                                <TextBlock Style="{StaticResource CardTitleStyle}" Text="채널 정보" />
-                            </DockPanel>
+                        <!--  창이 좁으면 폭을 따라 줄고, 넓어도 760까지만  -->
+                        <Grid Margin="0,0,8,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition MaxWidth="760" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,18">
+                                    <StackPanel VerticalAlignment="Center"
+                                                DockPanel.Dock="Right"
+                                                Orientation="Horizontal">
+                                        <TextBlock Margin="0,0,10,0"
+                                                   VerticalAlignment="Center"
+                                                   FontSize="14"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   Text="사용" />
+                                        <CheckBox IsChecked="{Binding IsEnabled}" Style="{StaticResource ModernToggleSwitchStyle}" />
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitleStyle}" Text="채널 정보" />
+                                </DockPanel>
 
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="16" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="16" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
 
-                                <StackPanel Grid.Row="0" Grid.Column="0">
-                                    <TextBlock Style="{StaticResource FormLabelStyle}" Text="이름" />
-                                    <TextBox Style="{StaticResource FieldTextBox}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
-                                </StackPanel>
+                                    <StackPanel Grid.Row="0" Grid.Column="0">
+                                        <TextBlock Style="{StaticResource FormLabelStyle}" Text="이름" />
+                                        <TextBox Style="{StaticResource FieldTextBox}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
 
-                                <StackPanel Grid.Row="0" Grid.Column="2">
-                                    <TextBlock Style="{StaticResource FormLabelStyle}" Text="프로토콜" />
-                                    <ComboBox ItemTemplate="{StaticResource OptionNameTemplate}"
-                                              ItemsSource="{x:Static settings:ChannelEditorViewModel.ProtocolOptions}"
-                                              SelectedValue="{Binding Protocol}"
-                                              SelectedValuePath="Value"
-                                              Style="{StaticResource FieldComboBox}" />
-                                </StackPanel>
+                                    <StackPanel Grid.Row="0" Grid.Column="2">
+                                        <TextBlock Style="{StaticResource FormLabelStyle}" Text="프로토콜" />
+                                        <ComboBox ItemTemplate="{StaticResource OptionNameTemplate}"
+                                                  ItemsSource="{x:Static settings:ChannelEditorViewModel.ProtocolOptions}"
+                                                  SelectedValue="{Binding Protocol}"
+                                                  SelectedValuePath="Value"
+                                                  Style="{StaticResource FieldComboBox}" />
+                                    </StackPanel>
 
-                                <StackPanel Grid.Row="1" Grid.Column="0">
-                                    <TextBlock Style="{StaticResource FormLabelStyle}" Text="전송 방식" />
-                                    <ComboBox ItemTemplate="{StaticResource OptionNameTemplate}"
-                                              ItemsSource="{Binding TransportOptions}"
-                                              SelectedValue="{Binding Transport}"
-                                              SelectedValuePath="Value"
-                                              Style="{StaticResource FieldComboBox}" />
-                                </StackPanel>
+                                    <StackPanel Grid.Row="1" Grid.Column="0">
+                                        <TextBlock Style="{StaticResource FormLabelStyle}" Text="전송 방식" />
+                                        <ComboBox ItemTemplate="{StaticResource OptionNameTemplate}"
+                                                  ItemsSource="{Binding TransportOptions}"
+                                                  SelectedValue="{Binding Transport}"
+                                                  SelectedValuePath="Value"
+                                                  Style="{StaticResource FieldComboBox}" />
+                                    </StackPanel>
 
-                                <StackPanel Grid.Row="1"
-                                            Grid.Column="2"
-                                            Visibility="{Binding UsesPort, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Style="{StaticResource FormLabelStyle}" Text="포트" />
-                                    <TextBox Style="{StaticResource FieldTextBox}" Text="{Binding PortText, UpdateSourceTrigger=PropertyChanged}" />
-                                </StackPanel>
+                                    <StackPanel Grid.Row="1"
+                                                Grid.Column="2"
+                                                Visibility="{Binding UsesPort, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Style="{StaticResource FormLabelStyle}" Text="포트" />
+                                        <TextBox Style="{StaticResource FieldTextBox}" Text="{Binding PortText, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
 
-                                <StackPanel Grid.Row="2"
-                                            Grid.Column="0"
-                                            Visibility="{Binding IsTcpClient, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Style="{StaticResource FormLabelStyle}" Text="장비 IP" />
-                                    <TextBox Style="{StaticResource FieldTextBox}" Text="{Binding RemoteHost, UpdateSourceTrigger=PropertyChanged}" />
-                                </StackPanel>
+                                    <StackPanel Grid.Row="2"
+                                                Grid.Column="0"
+                                                Visibility="{Binding IsTcpClient, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Style="{StaticResource FormLabelStyle}" Text="장비 IP" />
+                                        <TextBox Style="{StaticResource FieldTextBox}" Text="{Binding RemoteHost, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
 
-                                <StackPanel Grid.Row="2"
-                                            Grid.Column="0"
-                                            Visibility="{Binding IsSerial, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Style="{StaticResource FormLabelStyle}" Text="COM 포트" />
-                                    <TextBox Style="{StaticResource FieldTextBox}" Text="{Binding SerialPortName, UpdateSourceTrigger=PropertyChanged}" />
-                                </StackPanel>
+                                    <StackPanel Grid.Row="2"
+                                                Grid.Column="0"
+                                                Visibility="{Binding IsSerial, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Style="{StaticResource FormLabelStyle}" Text="COM 포트" />
+                                        <TextBox Style="{StaticResource FieldTextBox}" Text="{Binding SerialPortName, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
 
-                                <StackPanel Grid.Row="2"
-                                            Grid.Column="2"
-                                            Visibility="{Binding IsSerial, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Style="{StaticResource FormLabelStyle}" Text="통신 속도 (bps)" />
-                                    <TextBox Style="{StaticResource FieldTextBox}" Text="{Binding BaudRateText, UpdateSourceTrigger=PropertyChanged}" />
-                                </StackPanel>
+                                    <StackPanel Grid.Row="2"
+                                                Grid.Column="2"
+                                                Visibility="{Binding IsSerial, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Style="{StaticResource FormLabelStyle}" Text="통신 속도 (bps)" />
+                                        <TextBox Style="{StaticResource FieldTextBox}" Text="{Binding BaudRateText, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
 
-                                <StackPanel Grid.Row="3" Grid.Column="0">
-                                    <TextBlock Style="{StaticResource FormLabelStyle}" Text="통신 두절 판정 시간 (초)" />
-                                    <TextBox Margin="0" Style="{StaticResource FieldTextBox}" Text="{Binding OfflineTimeoutText, UpdateSourceTrigger=PropertyChanged}" />
-                                    <TextBlock Style="{StaticResource FormHintStyle}" Text="이 시간 동안 수신이 없으면 두절로 판정합니다. 장비 송신 주기의 3배 정도를 권장합니다 (CRP 4초 주기 → 12초)." />
-                                </StackPanel>
-                            </Grid>
-                        </StackPanel>
+                                    <StackPanel Grid.Row="3" Grid.Column="0">
+                                        <TextBlock Style="{StaticResource FormLabelStyle}" Text="통신 두절 판정 시간 (초)" />
+                                        <TextBox Margin="0" Style="{StaticResource FieldTextBox}" Text="{Binding OfflineTimeoutText, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBlock Style="{StaticResource FormHintStyle}" Text="이 시간 동안 수신이 없으면 두절로 판정합니다. 장비 송신 주기의 3배 정도를 권장합니다 (CRP 4초 주기 → 12초)." />
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Grid>
                     </ScrollViewer>
                 </Grid>
             </Border>

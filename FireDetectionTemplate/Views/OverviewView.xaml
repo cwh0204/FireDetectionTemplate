@@ -99,15 +99,15 @@
                                         Style="{StaticResource ZoneCardButtonStyle}">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="152" />
+                                            <ColumnDefinition Width="176" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <DockPanel Margin="0,0,16,0">
+                                        <DockPanel Margin="0,0,12,0">
                                             <StackPanel DockPanel.Dock="Bottom">
                                                 <TextBlock FontSize="14"
                                                            Foreground="{StaticResource TextSecondaryBrush}"
                                                            Text="최고 온도" />
-                                                <TextBlock FontSize="32"
+                                                <TextBlock FontSize="28"
                                                            Style="{StaticResource MaxTemperatureTextStyle}"
                                                            Text="{Binding MaxText}" />
                                                 <TextBlock FontSize="14"
@@ -159,7 +159,7 @@
                             DockPanel.Dock="Bottom">
                         <TextBlock FontSize="14"
                                    Foreground="{StaticResource TextSecondaryBrush}"
-                                   Text="급한 순서입니다. 누르면 그 칸으로 이동합니다."
+                                   Text="급한 순서 · 누르면 그 칸으로 이동"
                                    TextWrapping="Wrap" />
                     </Border>
                     <Grid>
@@ -175,20 +175,20 @@
                                             CommandParameter="{Binding}"
                                             Style="{StaticResource IssueRowButtonStyle}">
                                         <DockPanel>
-                                            <Border Margin="0,0,14,0" Style="{StaticResource IssueKindBorderStyle}">
+                                            <Border Margin="0,0,12,0" Style="{StaticResource IssueKindBorderStyle}">
                                                 <TextBlock HorizontalAlignment="Center"
                                                            FontSize="15"
                                                            FontWeight="Bold"
                                                            Text="{Binding Status, Converter={StaticResource StatusName}}" />
                                             </Border>
-                                            <TextBlock Margin="10,0,0,0"
+                                            <TextBlock Margin="8,0,0,0"
                                                        VerticalAlignment="Center"
                                                        DockPanel.Dock="Right"
-                                                       FontSize="19"
+                                                       FontSize="17"
                                                        Style="{StaticResource StatusValueTextStyle}"
                                                        Text="{Binding Issue.ValueText}" />
                                             <StackPanel>
-                                                <TextBlock FontSize="17"
+                                                <TextBlock FontSize="16"
                                                            FontWeight="Bold"
                                                            Foreground="{StaticResource TextPrimaryBrush}"
                                                            Text="{Binding Title}"
@@ -244,6 +244,7 @@
                                            Foreground="{StaticResource TextPrimaryBrush}"
                                            Text="{Binding Name}"
                                            TextTrimming="CharacterEllipsis"
+                                           TextWrapping="Wrap"
                                            ToolTip="{Binding Name}" />
                             </DockPanel>
                         </DataTemplate>
@@ -293,7 +294,9 @@
                                    FontSize="30"
                                    FontWeight="Bold"
                                    Foreground="{StaticResource TextPrimaryBrush}"
-                                   Text="{Binding DetailZone.Name}" />
+                                   Text="{Binding DetailZone.Name}"
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip="{Binding DetailZone.Name}" />
                         <StackPanel Style="{StaticResource FigureStyle}">
                             <TextBlock Style="{StaticResource FigureLabelStyle}" Text="최고" />
                             <TextBlock VerticalAlignment="Bottom"
@@ -345,7 +348,7 @@
                         </StackPanel>
                     </WrapPanel>
 
-                    <!-- 범례 -->
+                    <!-- 범례 (색과 이름이 따로 줄바꿈되지 않게 묶음) -->
                     <WrapPanel Margin="0,14,0,0" DockPanel.Dock="Bottom">
                         <WrapPanel.Resources>
                             <Style BasedOn="{StaticResource LegendSwatchStyle}" TargetType="Border" />
@@ -356,20 +359,32 @@
                                 <Setter Property="VerticalAlignment" Value="Center" />
                             </Style>
                         </WrapPanel.Resources>
-                        <Border Background="{StaticResource DetectorNormalBrush}" />
-                        <TextBlock Text="정상" />
-                        <Border Background="{StaticResource DetectorWarningBrush}" />
-                        <TextBlock Text="주의" />
-                        <Border Background="{StaticResource DetectorAlarmBrush}" />
-                        <TextBlock Text="화재" />
-                        <Border Background="{StaticResource DetectorFaultBrush}" />
-                        <TextBlock Text="고장" />
-                        <Border Background="{StaticResource DetectorOfflineBrush}" />
-                        <TextBlock Text="두절" />
-                        <Border Background="{StaticResource SubtleSurfaceBrush}"
-                                BorderBrush="{StaticResource BorderDefaultBrush}"
-                                BorderThickness="1" />
-                        <TextBlock Text="수신 전" />
+                        <StackPanel Orientation="Horizontal">
+                            <Border Background="{StaticResource DetectorNormalBrush}" />
+                            <TextBlock Text="정상" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Border Background="{StaticResource DetectorWarningBrush}" />
+                            <TextBlock Text="주의" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Border Background="{StaticResource DetectorAlarmBrush}" />
+                            <TextBlock Text="화재" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Border Background="{StaticResource DetectorFaultBrush}" />
+                            <TextBlock Text="고장" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Border Background="{StaticResource DetectorOfflineBrush}" />
+                            <TextBlock Text="두절" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Border Background="{StaticResource SubtleSurfaceBrush}"
+                                    BorderBrush="{StaticResource BorderDefaultBrush}"
+                                    BorderThickness="1" />
+                            <TextBlock Text="수신 전" />
+                        </StackPanel>
                     </WrapPanel>
 
                     <ScrollViewer x:Name="GridScroll"
@@ -506,7 +521,8 @@
                                 <Button Command="{Binding DataContext.OpenIssueCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                         CommandParameter="{Binding}"
                                         Style="{StaticResource IssueRowButtonStyle}">
-                                    <DockPanel>
+                                    <!-- 위쪽 제목과 글자 시작 위치를 맞춘다 -->
+                                    <DockPanel Margin="3,0,2,0">
                                         <TextBlock Margin="10,0,0,0"
                                                    VerticalAlignment="Center"
                                                    DockPanel.Dock="Right"
