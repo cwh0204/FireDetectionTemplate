@@ -6,7 +6,8 @@ namespace FireDetectionTemplate.ViewModels.Monitoring;
 /// <summary>"확인할 곳" 목록 한 줄의 표시</summary>
 /// <param name="Title">구역 이름까지 넣은 위치 (예: "구역 4, 21연 6단")</param>
 /// <param name="SubText">원인과 지난 시간 (예: "고온 · 3분 전")</param>
-public sealed record IssueRow(ZoneIssue Issue, string Title, string SubText)
+/// <param name="IsSelected">구역 상세에서 지금 보고 있는 칸의 줄</param>
+public sealed record IssueRow(ZoneIssue Issue, string Title, string SubText, bool IsSelected = false)
 {
     public DetectorStatus Status => Issue.Status;
 

@@ -78,6 +78,10 @@ public sealed partial class OverviewViewModel : ObservableObject
     [ObservableProperty]
     private int _selectedIndex = -1;
 
+    /// <summary>범위 전체를 표시할 보드 (0부터, 없으면 -1). 확인할 곳에서 보드로 묶인 줄을 눌렀을 때 켜집니다.</summary>
+    [ObservableProperty]
+    private int _highlightedBoard = -1;
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ResetDetectorCommand))]
     private SelectedCellInfo? _selectedCell;
@@ -106,7 +110,13 @@ public sealed partial class OverviewViewModel : ObservableObject
         GotoError = "";
         if (!IsResetting) ResetManyStatusText = null;
         UpdateDetailIssues();
-        if (zone.Issues.Count > 0) SelectedIndex = zone.Issues[0].CellIndex; // 가장 급한 칸부터 보여 준다
+        if (zone.Issues.Count > 0) SelectIssue(zone.Issues[0]); // 가장 급한 칸부터 보여 준다
+    }
+
+    private void SelectIssue(ZoneIssue issue)
+    {
+        SelectedIndex = issue.CellIndex;
+        HighlightedBoard = issue.Board ?? -1; // 칸을 바꾸면 꺼지므로 나중에 켠다
     }
 
     /// <summary>보고 있는 구역의 확인할 곳</summary>
@@ -119,7 +129,9 @@ public sealed partial class OverviewViewModel : ObservableObject
     [RelayCommand]
     public void OpenIssue(IssueRow? row)
     {
-        if (row != null && Board.Find(row.Issue.ZoneId) is { } zone) OpenCell(new ZoneCell(zone, row.Issue.CellIndex));
+        if (row == null || Board.Find(row.Issue.ZoneId) is not { } zone) return;
+        OpenZone(zone);
+        if (row.Issue.CellIndex < zone.Cells.Length) SelectIssue(row.Issue);
     }
 
     /// <summary>구역 상세를 열고 칸을 선택합니다 (구역이 하나일 때 상태판의 칸 클릭).</summary>
@@ -166,7 +178,16 @@ public sealed partial class OverviewViewModel : ObservableObject
 
     private void UpdateDetailIssues()
     {
-        IReadOnlyList<IssueRow> rows = DetailZone is { } zone ? [.. Board.Issues.Where(r => r.Issue.ZoneId == zone.ZoneId)] : [];
+        IReadOnlyList<IssueRow> rows = [];
+        if (DetailZone is { } zone)
+        {
+            int index = SelectedIndex;
+            bool selected = index >= 0 && index < zone.Cells.Length;
+            rows = [.. Board.Issues
+                .Where(r => r.Issue.ZoneId == zone.ZoneId)
+                .Select(r => r with { IsSelected = selected && r.Issue.Covers(index, zone.Cells[index]) })];
+        }
+        if (HighlightedBoard >= 0 && !rows.Any(r => r.Issue.Board == HighlightedBoard)) HighlightedBoard = -1; // 복구됨
         IssueRow.Sync(DetailIssues, rows);
         DetailIssueTitle = rows.Count == 0 ? "확인할 곳 없음" : $"확인할 곳 {rows.Count:N0}건";
         ResetManyCommand.NotifyCanExecuteChanged();
@@ -355,9 +376,18 @@ public sealed partial class OverviewViewModel : ObservableObject
         SelectedIndex = -1;
     }
 
+    /// <summary>Esc: 전체 구역으로 돌아갑니다. 리셋 확인 창이 떠 있거나 응답을 기다리는 중에는 무시합니다.</summary>
+    [RelayCommand]
+    private void GoBack()
+    {
+        if (!ResetDetectorCommand.IsRunning && !ResetManyCommand.IsRunning) ShowBoard();
+    }
+
     partial void OnSelectedIndexChanged(int value)
     {
+        HighlightedBoard = -1;
         UpdateSelectedCell();
+        UpdateDetailIssues();
         if (!ResetDetectorCommand.IsRunning) ResetStatusText = null;
     }
 
@@ -400,6 +430,16 @@ public sealed partial class OverviewViewModel : ObservableObject
 
         string cause = cell.Cause == DetectorCause.None ? "-" : MonitoringEventLogger.CauseText(cell.Cause);
         string temperature = ZoneMonitorViewModel.TemperatureText(cell.Temperature);
+        if (cell.Temperature != null && cell.Status == DetectorStatus.Offline)
+        {
+            // 끊기기 전 온도를 지금 온도로 오해하지 않게 작은 글자로만 보여 준다.
+            delta = $"마지막 값 {temperature}";
+            temperature = "-";
+        }
+        else if (cell.Temperature != null && cell.DeviceOffline)
+        {
+            delta = "통신이 끊기기 전 마지막 값"; // 화재로 남은 칸: 온도는 그대로 두고 오래된 값임을 알린다
+        }
 
         string lastReceived = "-";
         if (cell.LastReceivedAt is DateTimeOffset at)
@@ -411,7 +451,7 @@ public sealed partial class OverviewViewModel : ObservableObject
 
         int boardIndex = (cell.Bay - 1) / CrpLimits.BaysPerBoard;
         string device = boardIndex < zone.BoardIds.Count
-            ? $"{zone.BoardIds[boardIndex]} ({CrpLimits.BayRangeOfBoard(boardIndex, zone.BayCount).FirstBay}~{CrpLimits.BayRangeOfBoard(boardIndex, zone.BayCount).LastBay}연)"
+            ? $"CRP {zone.BoardIds[boardIndex]} ({CrpLimits.BayRangeOfBoard(boardIndex, zone.BayCount).FirstBay}~{CrpLimits.BayRangeOfBoard(boardIndex, zone.BayCount).LastBay}연)"
             : "-";
         if (cell.DeviceOffline) device += " · 통신 두절";
 

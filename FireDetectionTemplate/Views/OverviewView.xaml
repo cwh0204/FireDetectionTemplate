@@ -11,6 +11,10 @@
              d:DesignWidth="1600"
              mc:Ignorable="d">
 
+    <UserControl.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding GoBackCommand}" />
+    </UserControl.InputBindings>
+
     <UserControl.Resources>
         <!-- 상태판은 구역 상세를 열지 않았을 때만 -->
         <Style x:Key="BoardVisibilityStyle" TargetType="Grid">
@@ -221,49 +225,53 @@
         <!-- ============ 구역 상세 ============ -->
         <Grid Margin="28,24" Visibility="{Binding IsDetailOpen, Converter={StaticResource BoolToVis}}">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="220" />
-                <ColumnDefinition Width="20" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="20" />
                 <ColumnDefinition Width="320" />
             </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
 
-            <!-- 구역 목록 -->
-            <DockPanel>
-                <Button Margin="0,0,0,12"
+            <!-- 구역 목록 (위쪽 가로 줄: 격자가 화면 너비를 쓰게) -->
+            <DockPanel Margin="0,-8,0,8">
+                <Button Height="44"
+                        Margin="0,0,12,6"
+                        VerticalAlignment="Top"
                         Command="{Binding ShowBoardCommand}"
                         Content="← 전체 구역"
-                        DockPanel.Dock="Top"
-                        Style="{StaticResource SecondaryButtonStyle}" />
-                <ListBox ItemsSource="{Binding Board.Zones}"
+                        DockPanel.Dock="Left"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        ToolTip="전체 구역으로 돌아갑니다 (Esc)" />
+                <ListBox MaxHeight="150"
+                         ItemsSource="{Binding Board.Zones}"
                          SelectedItem="{Binding TabZone}"
                          Style="{StaticResource ZoneNavListStyle}">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <DockPanel>
-                                <ItemsControl MaxWidth="96"
-                                              Margin="8,0,0,0"
-                                              VerticalAlignment="Center"
-                                              DockPanel.Dock="Right"
-                                              ItemsSource="{Binding Badges}"
-                                              Style="{StaticResource StatusBadgeListStyle}" />
-                                <TextBlock VerticalAlignment="Center"
-                                           FontSize="17"
+                            <StackPanel Orientation="Horizontal" ToolTip="{Binding BadgesText}">
+                                <TextBlock MaxWidth="180"
+                                           Margin="0,0,10,0"
+                                           VerticalAlignment="Center"
+                                           FontSize="16"
                                            FontWeight="Bold"
                                            Foreground="{StaticResource TextPrimaryBrush}"
                                            Text="{Binding Name}"
-                                           TextTrimming="CharacterEllipsis"
-                                           TextWrapping="Wrap"
-                                           ToolTip="{Binding Name}" />
-                            </DockPanel>
+                                           TextTrimming="CharacterEllipsis" />
+                                <ContentControl VerticalAlignment="Center"
+                                                Content="{Binding HeadlineBadge}"
+                                                ContentTemplate="{StaticResource StatusBadgeTemplate}"
+                                                Focusable="False" />
+                            </StackPanel>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
             </DockPanel>
 
             <!-- 격자 -->
-            <Border Grid.Column="2"
-                    Padding="24,20"
+            <Border Grid.Row="1"
+                    Padding="20"
                     Style="{StaticResource CardBorderStyle}">
                 <DockPanel>
                     <WrapPanel Margin="0,0,0,8" DockPanel.Dock="Top">
@@ -403,8 +411,9 @@
                         <controls:ZoneGridControl HorizontalAlignment="Left"
                                                   VerticalAlignment="Top"
                                                   Cursor="Hand"
-                                                  MinCellSize="14"
+                                                  HighlightedBoard="{Binding HighlightedBoard}"
                                                   RenderVersion="{Binding DetailZone.RenderVersion}"
+                                                  ScrollOffset="{Binding HorizontalOffset, ElementName=GridScroll}"
                                                   SelectedIndex="{Binding SelectedIndex}"
                                                   ShowDetails="True"
                                                   ViewportHeight="{Binding ViewportHeight, ElementName=GridScroll}"
@@ -415,7 +424,8 @@
             </Border>
 
             <!-- 선택한 칸 + 이 구역의 확인할 곳 -->
-            <Border Grid.Column="4"
+            <Border Grid.RowSpan="2"
+                    Grid.Column="2"
                     Padding="0"
                     Style="{StaticResource CardBorderStyle}">
                 <DockPanel>

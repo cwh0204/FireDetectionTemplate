@@ -142,25 +142,31 @@
         </Setter>
     </Style>
 
-    <!-- 구역 상세 왼쪽 구역 목록 -->
+    <!-- 구역 상세 위쪽 구역 목록 (가로로 놓고, 많으면 다음 줄로) -->
     <Style x:Key="ZoneNavListStyle" TargetType="ListBox">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="0" />
-        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <WrapPanel />
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
         <Setter Property="ItemContainerStyle">
             <Setter.Value>
                 <Style TargetType="ListBoxItem">
-                    <Setter Property="Margin" Value="0,0,0,6" />
+                    <Setter Property="Margin" Value="0,0,4,6" />
                     <Setter Property="Cursor" Value="Hand" />
                     <Setter Property="FocusVisualStyle" Value="{x:Null}" />
                     <Setter Property="Template">
                         <Setter.Value>
                             <ControlTemplate TargetType="ListBoxItem">
                                 <Border x:Name="item"
-                                        MinHeight="64"
-                                        Padding="16,10"
+                                        Height="44"
+                                        Padding="12,0"
                                         Background="Transparent"
                                         BorderBrush="Transparent"
                                         BorderThickness="2"
@@ -212,16 +218,27 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="row"
-                            Padding="18,13"
-                            Background="{StaticResource SurfaceBrush}"
-                            BorderBrush="{StaticResource BorderSubtleBrush}"
-                            BorderThickness="0,1,0,0">
-                        <ContentPresenter />
-                    </Border>
+                    <Grid>
+                        <Border x:Name="row"
+                                Padding="18,13"
+                                Background="{StaticResource SurfaceBrush}"
+                                BorderBrush="{StaticResource BorderSubtleBrush}"
+                                BorderThickness="0,1,0,0">
+                            <ContentPresenter />
+                        </Border>
+                        <!-- 지금 보고 있는 칸의 줄 (격자의 선택 테두리와 같은 색) -->
+                        <Border x:Name="selectedBar"
+                                Width="5"
+                                HorizontalAlignment="Left"
+                                Background="{StaticResource AccentBrush}"
+                                Visibility="Collapsed" />
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <DataTrigger Binding="{Binding Status}" Value="{x:Static monitoring:DetectorStatus.Alarm}">
                             <Setter TargetName="row" Property="Background" Value="{StaticResource DangerBgBrush}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                            <Setter TargetName="selectedBar" Property="Visibility" Value="Visible" />
                         </DataTrigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="row" Property="Background" Value="{StaticResource OfflineBgBrush}" />

@@ -97,7 +97,14 @@ public sealed partial class ZoneMonitorViewModel : ObservableObject
 
     /// <summary>0이 아닌 상태 수 (화재 → 주의 → 고장 → 두절 → 수신 전 순서). 모두 정상이면 "정상" 하나.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HeadlineBadge), nameof(BadgesText))]
     private IReadOnlyList<StatusBadge> _badges = [];
+
+    /// <summary>가장 급한 상태 하나 (구역 상세 위쪽 구역 목록)</summary>
+    public StatusBadge? HeadlineBadge => Badges.Count > 0 ? Badges[0] : null;
+
+    /// <summary>모든 상태 수 (구역 목록의 툴팁)</summary>
+    public string BadgesText => $"{Name}: {string.Join(", ", Badges.Select(b => b.Text))}";
 
     /// <summary>구역에서 가장 급한 상태 (카드·칩 강조색)</summary>
     [ObservableProperty]
@@ -234,6 +241,23 @@ public sealed partial class ZoneMonitorViewModel : ObservableObject
         string stale = cell.DeviceOffline && cell.Status != DetectorStatus.Offline ? " · 통신 두절" : "";
         return $"{cell.Bay}연 {cell.Level}단{temperature} · {StatusNames.Of(cell.Status)}{stale}";
     }
+
+    /// <summary>
+    /// 격자 칸 안에 쓰는 글자. 연기·가스 화재는 정상 온도처럼 보이지 않게 온도 대신 원인을 씁니다. 쓸 것이 없으면 null.
+    /// </summary>
+    /// <param name="wide">소수 첫째 자리까지 들어가는 넓은 칸인지. 좁으면 정수만.</param>
+    public static string? CellValue(DetectorCellView cell, bool wide)
+    {
+        if (cell.Status is DetectorStatus.Unknown or DetectorStatus.Offline) return null;
+        return CellCause(cell) ?? cell.Temperature?.ToString(wide ? "0.0" : "0", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>온도가 아니라 연기·가스로 난 화재의 원인. 아니면 null</summary>
+    public static string? CellCause(DetectorCellView cell)
+        => cell.Status != DetectorStatus.Alarm || cell.Cause.HasFlag(DetectorCause.HighTemperature) ? null
+            : cell.Cause.HasFlag(DetectorCause.Smoke) ? "연기"
+            : cell.Cause.HasFlag(DetectorCause.Gas) ? "가스"
+            : null;
 
     public static string TemperatureText(double? value) => value is double t ? $"{t:0.0}℃" : "-";
 }

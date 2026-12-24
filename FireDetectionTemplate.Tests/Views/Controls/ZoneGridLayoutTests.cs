@@ -1,4 +1,5 @@
 using System.Windows;
+using FireDetectionTemplate.Models.Monitoring;
 using FireDetectionTemplate.Views.Controls;
 
 namespace FireDetectionTemplate.Tests.Views.Controls;
@@ -136,47 +137,79 @@ public class ZoneGridLayoutTests
         Assert.Equal(expectedStep, new ZoneGridLayout(70, 13, cell, cell, 0, 0).BayLabelStep(minSpacing: 28));
     }
 
-    // ------------------------------------------------------------------ 여러 줄로 접기
+    // ------------------------------------------------------------------ 구역 상세 (한 줄, 넘치면 옆으로 스크롤)
 
-    private static ZoneGridLayout FitDetail(int bays, double width = 1234, double height = 747)
-        => ZoneGridLayout.Fit(bays, 13, width, height, 14, 64, 30, 20, ZoneGridFold.Detail(16));
-
-    [Fact]
-    public void 연이_많은_구역은_보드_경계에서_접어_스크롤_없이_넣는다()
-    {
-        var layout = FitDetail(130);
-
-        Assert.Equal((3, 48), (layout.Bands, layout.BaysPerBand));
-        Assert.True(layout.CellWidth >= 20 && layout.CellHeight >= 14, $"{layout.CellWidth}x{layout.CellHeight}");
-        Assert.True(layout.TotalSize.Width <= 1234 && layout.TotalSize.Height <= 747, $"{layout.TotalSize}");
-    }
-
-    [Theory]
-    [InlineData(747)]
-    [InlineData(687)] // 화재 띠가 떠서 낮아진 화면
-    public void 온도_숫자가_들어가는_배치를_먼저_고른다(double height)
-    {
-        var layout = FitDetail(130, height: height);
-
-        Assert.Equal(3, layout.Bands);
-        Assert.True(layout.CellWidth >= ZoneGridLayout.MinValueWidth && layout.CellHeight >= ZoneGridLayout.MinValueHeight);
-        Assert.True(layout.TotalSize.Height <= height, $"{layout.TotalSize}");
-    }
+    private static ZoneGridLayout FitDetail(int bays, double width = 1482, double height = 700, int levels = 16, bool canScroll = true)
+        => ZoneGridLayout.FitRow(bays, levels, width, height, 64, 16, 30, 20, 20, canScroll);
 
     [Theory]
     [InlineData(16)]
-    [InlineData(70)]
-    public void 한_줄로_충분하면_접지_않는다(int bays) => Assert.Equal(1, FitDetail(bays).Bands);
+    [InlineData(46)]
+    [InlineData(100)] // 1920 화면에서 숫자가 들어가는 거의 끝
+    public void 상세는_숫자가_들어가면_한_줄로_화면에_모두_담는다(int bays)
+    {
+        var layout = FitDetail(bays);
+
+        Assert.Equal(1, layout.Bands);
+        Assert.True(layout.CellWidth >= ZoneGridLayout.MinValueWidth, $"{layout.CellWidth}");
+        Assert.True(layout.TotalSize.Width <= 1482 && layout.TotalSize.Height <= 700, $"{layout.TotalSize}");
+    }
+
+    [Theory]
+    [InlineData(130, 1482)]
+    [InlineData(100, 928)] // 1366 화면
+    public void 상세는_숫자가_안_들어가면_접지_않고_옆으로_넘친다(int bays, double width)
+    {
+        var layout = FitDetail(bays, width);
+
+        Assert.Equal(1, layout.Bands);
+        Assert.Equal(ZoneGridLayout.ScrollCellWidth, layout.CellWidth);
+        Assert.True(layout.TotalSize.Width > width);
+    }
 
     [Fact]
-    public void 작은_창에서는_가로로_넘치지_않고_세로로_넘친다()
-    {
-        var layout = FitDetail(130, width: 580, height: 350);
+    public void 상세는_칸이_너무_낮아지면_세로로_넘친다()
+        => Assert.Equal(ZoneGridLayout.MinValueHeight, FitDetail(46, height: 200).CellHeight);
 
-        Assert.True(layout.TotalSize.Width <= 580, $"{layout.TotalSize}");
-        Assert.True(layout.TotalSize.Height > 350);
-        Assert.True(layout.CellHeight >= 14);
+    [Fact]
+    public void 스크롤할_수_없는_카드에서는_칸을_줄여_너비에_맞춘다()
+        => Assert.InRange(FitDetail(130, canScroll: false).TotalSize.Width, 1300, 1482);
+
+    [Theory]
+    [InlineData(-1, 1, 0, 0)]           // 선택 없음 → 1연 0단
+    [InlineData(0, 1, 0, 16)]           // 오른쪽 = 다음 연
+    [InlineData(0, -1, 0, 0)]           // 왼쪽 끝
+    [InlineData(0, 0, 1, 1)]            // 위 = 높은 단
+    [InlineData(15, 0, 1, 15)]          // 맨 위에서 다음 연으로 넘어가지 않음
+    [InlineData(1599, 1, 0, 1599)]      // 오른쪽 끝
+    public void 방향키로_옆_칸을_고른다(int index, int bays, int levels, int expected)
+        => Assert.Equal(expected, FitDetail(100).Move(index, bays, levels));
+
+    [Fact]
+    public void 화면_밖의_화재를_세고_가장_가까운_칸을_알려_준다()
+    {
+        var layout = FitDetail(100, 928);
+        var cells = new DetectorCellView[1600];
+        for (int i = 0; i < cells.Length; i++) cells[i] = new DetectorCellView(i / 16 + 1, i % 16, DetectorStatus.Normal, DetectorCause.None, 22, null, false);
+        foreach (int bay in new[] { 2, 5, 30, 80, 90 }) cells[(bay - 1) * 16] = cells[(bay - 1) * 16] with { Status = DetectorStatus.Alarm };
+
+        double left = layout.CellRect(20, 0).X, right = layout.CellRect(60, 0).X;
+
+        Assert.Equal((2, 4 * 16, 2, 79 * 16), layout.CountOutside(cells, DetectorStatus.Alarm, left, right));
+        Assert.Equal((0, -1, 0, -1), layout.CountOutside(cells, DetectorStatus.Warning, left, right));
     }
+
+    [Theory]
+    [InlineData(32, 48, "연기")]    // 넓은 칸
+    [InlineData(22, 18, "연기")]    // 옆으로 스크롤하는 칸
+    [InlineData(16, 44, "연\n기")]  // 좁고 긴 칸은 세로로
+    [InlineData(16, 18, "연")]      // 둘 다 안 되면 첫 글자
+    public void 칸_모양에_맞춰_원인을_쓴다(double width, double height, string expected)
+        => Assert.Equal(expected, ZoneGridLayout.FitCause("연기", width, height, 12).Text);
+
+    // ------------------------------------------------------------------ 상태판 카드 (아주 길 때만 접기)
+
+    private static ZoneGridLayout FitFolded() => ZoneGridLayout.Fit(130, 13, 420, 206, 2, 64, fold: ZoneGridFold.Card(16));
 
     [Theory]
     [InlineData(46, 16, 252, 228, 1)]   // 구역 8개를 세 열로 놓은 카드
@@ -201,38 +234,39 @@ public class ZoneGridLayoutTests
         Assert.True(layout.TotalSize.Width <= width && layout.TotalSize.Height <= height, $"{layout.TotalSize}");
     }
 
-    [Theory]
-    [InlineData(1234, 747)]
-    [InlineData(580, 350)]
-    public void 접어도_모든_칸을_눌러_찾을_수_있다(double width, double height)
+    [Fact]
+    public void 한_줄이든_접었든_모든_칸을_눌러_찾을_수_있다()
     {
-        var layout = FitDetail(130, width, height);
-
-        for (int bay = 1; bay <= 130; bay++)
+        foreach (var layout in new[] { FitDetail(130, levels: 13), FitFolded() })
         {
-            for (int level = 0; level < 13; level++)
+            for (int bay = 1; bay <= 130; bay++)
             {
-                var rect = layout.CellRect(bay, level);
-                Assert.Equal((bay - 1) * 13 + level, layout.HitTest(new Point(rect.X + rect.Width / 2, rect.Y + rect.Height / 2)));
+                for (int level = 0; level < 13; level++)
+                {
+                    var rect = layout.CellRect(bay, level);
+                    Assert.Equal((bay - 1) * 13 + level, layout.HitTest(new Point(rect.X + rect.Width / 2, rect.Y + rect.Height / 2)));
+                }
             }
         }
     }
 
     [Fact]
-    public void 마지막_줄의_빈_자리와_번호_자리는_칸이_없다()
+    public void 접은_마지막_줄의_빈_자리는_칸이_없다()
     {
-        var layout = FitDetail(130); // 마지막 줄은 97~130연
+        var layout = FitFolded();
         var last = layout.CellRect(130, 0);
 
-        Assert.Equal(-1, layout.HitTest(new Point(last.Right + layout.CellWidth * 2, last.Y + 2)));
+        Assert.Equal(2, layout.Bands);
+        Assert.Equal(-1, layout.HitTest(new Point(last.Right + layout.CellWidth * 2, last.Y + 1)));
         Assert.Equal(-1, layout.HitTest(new Point(last.X, layout.BandTop(1) - 5)));
     }
 
     [Fact]
     public void 두_줄에_걸친_덩어리는_더_많이_들어간_줄에_표시한다()
     {
-        var layout = FitDetail(130);
+        var layout = FitFolded(); // 첫 줄은 1~80연
 
-        Assert.Equal(layout.CellsRect(49, 60, 0, 3), layout.CellsRect(47, 60, 0, 3));
+        Assert.Equal(80, layout.BaysPerBand);
+        Assert.Equal(layout.CellsRect(81, 92, 0, 3), layout.CellsRect(79, 92, 0, 3));
     }
 }

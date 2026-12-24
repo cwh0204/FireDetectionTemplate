@@ -13,6 +13,7 @@ namespace FireDetectionTemplate.ViewModels.Monitoring;
 /// <param name="CellIndex">누르면 선택할 칸 ((연-1) × 단 수 + 단)</param>
 /// <param name="Place">구역 안 위치 (예: "21연 6단", "보드 603")</param>
 /// <param name="Rank">급한 순서 (작을수록 급함)</param>
+/// <param name="Board">보드 단위로 묶은 줄이면 그 보드 (0부터), 감지기 하나면 null</param>
 public sealed record ZoneIssue(
     string Key,
     int ZoneId,
@@ -21,7 +22,15 @@ public sealed record ZoneIssue(
     string Place,
     string Detail,
     string ValueText,
-    int Rank);
+    int Rank,
+    int? Board = null)
+{
+    /// <summary>선택한 칸이 이 줄에 해당하는지 (보드로 묶은 줄은 그 보드의 같은 상태 칸 모두)</summary>
+    public bool Covers(int cellIndex, DetectorCellView cell) => Board is int board
+        ? board == (cell.Bay - 1) / CrpLimits.BaysPerBoard && cell.Status == Status
+            && (Status != DetectorStatus.Offline || cell.DeviceOffline == (Rank == ZoneIssues.DeviceOfflineRank))
+        : cellIndex == CellIndex;
+}
 
 /// <summary>
 /// 축소 격자 위에 붙이는 위치 표시 하나입니다. 붙어 있는 같은 상태의 칸은 하나로 묶습니다.
@@ -45,6 +54,9 @@ public sealed record ZoneCallout(
 public static class ZoneIssues
 {
     public const int MaxRowsPerBoard = 5;
+
+    /// <summary>보드 통신 두절의 급한 순서</summary>
+    internal const int DeviceOfflineRank = 2;
 
     public static IReadOnlyList<ZoneIssue> Build(ZoneConfig zone, ReadOnlySpan<DetectorCellView> cells)
     {
@@ -72,17 +84,17 @@ public static class ZoneIssues
 
         foreach (var ((board, status, device), indexes) in groups)
         {
-            int rank = device ? 2 : status == DetectorStatus.Fault ? 3 : 4;
+            int rank = device ? DeviceOfflineRank : status == DetectorStatus.Fault ? 3 : 4;
             string detail = device ? "CRP 통신 두절" : status == DetectorStatus.Fault ? "감지기 고장" : "감지기 두절";
             if (device || indexes.Count > MaxRowsPerBoard)
             {
                 issues.Add(new ZoneIssue($"{zone.Id}/{status}/{device}/board{board}", zone.Id, status, indexes[0],
-                    $"CRP {BoardName(zone, board)}", detail, $"{indexes.Count:N0}개", rank));
+                    $"CRP {BoardName(zone, board)}", detail, $"{indexes.Count:N0}개", rank, board));
             }
             else
             {
                 foreach (int i in indexes)
-                    issues.Add(new ZoneIssue(CellKey(zone, cells[i]), zone.Id, status, i, PlaceOf(cells[i]), detail, "1개", rank));
+                    issues.Add(new ZoneIssue(CellKey(zone, cells[i]), zone.Id, status, i, PlaceOf(cells[i]), detail, StatusNames.Of(status), rank));
             }
         }
 

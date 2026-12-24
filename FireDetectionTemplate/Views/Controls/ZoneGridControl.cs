@@ -20,15 +20,15 @@ namespace FireDetectionTemplate.Views.Controls;
 /// 정상 칸은 밝은 초록, 이상 칸은 진한 색으로 그리고 화재·주의 칸은 조금 크게 그려 수백 칸 사이에서도 눈에 띄게 합니다.
 /// </para>
 /// <para>
-/// 연이 많은 구역은 보드 경계에서 접어 여러 줄로 그립니다 (<see cref="ZoneGridLayout"/>).
+/// 구역 상세는 항상 한 줄로 그리고, 온도 숫자가 안 들어가면 옆으로 스크롤합니다. 화면 밖의 화재·주의는 가장자리에 표시합니다.
 /// 스크롤 안에 두면 쓸 수 있는 크기가 무한대로 들어오므로, <see cref="ViewportWidth"/>·<see cref="ViewportHeight"/>에 스크롤 영역 크기를 바인딩합니다.
-/// 칸이 <see cref="MinCellSize"/>보다 작아져야 들어가는 구역은 넘쳐서 스크롤됩니다.
 /// </para>
 /// </remarks>
 public sealed class ZoneGridControl : FrameworkElement
 {
     private const double LevelLabelWidth = 30;
     private const double BayLabelHeight = 20;
+    private const double BoardLabelHeight = 26;
     private const double CalloutFontSize = 13.5;
 
     private static readonly Typeface LabelTypeface = new(new FontFamily("Pretendard, Malgun Gothic, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
@@ -39,16 +39,25 @@ public sealed class ZoneGridControl : FrameworkElement
     private ZoneGridLayout _layout;
     private int _hoverIndex = -1;
 
+    /// <summary>화면 밖 화재·주의 표시의 자리와, 누르면 선택할 칸</summary>
+    private readonly List<(Rect Rect, int Index)> _edgeHints = [];
+
     public ZoneGridControl()
     {
         _tip.PlacementTarget = this;
         Unloaded += (_, _) => HideTip();
-        IsVisibleChanged += (_, _) => HideTip();
+        IsVisibleChanged += (_, _) =>
+        {
+            HideTip();
+            TakeFocus();
+        };
+        FocusVisualStyle = null;
     }
 
     public static readonly DependencyProperty ZoneProperty = DependencyProperty.Register(
         nameof(Zone), typeof(ZoneMonitorViewModel), typeof(ZoneGridControl),
-        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender));
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender,
+            static (d, _) => ((ZoneGridControl)d).TakeFocus()));
 
     /// <summary>바뀔 때마다 다시 그림 (<see cref="ZoneMonitorViewModel.RenderVersion"/>에 바인딩)</summary>
     public static readonly DependencyProperty RenderVersionProperty = DependencyProperty.Register(
@@ -72,6 +81,17 @@ public sealed class ZoneGridControl : FrameworkElement
     public static readonly DependencyProperty ViewportHeightProperty = DependencyProperty.Register(
         nameof(ViewportHeight), typeof(double), typeof(ZoneGridControl),
         new FrameworkPropertyMetadata(double.NaN, FrameworkPropertyMetadataOptions.AffectsMeasure));
+
+    /// <summary>옆으로 스크롤한 거리 (ScrollViewer.HorizontalOffset에 바인딩). 단 번호와 화면 밖 표시를 보이는 자리에 그리는 데 씁니다.</summary>
+    public static readonly DependencyProperty ScrollOffsetProperty = DependencyProperty.Register(
+        nameof(ScrollOffset), typeof(double), typeof(ZoneGridControl),
+        new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    /// <summary>범위 전체를 테두리로 표시할 보드 (0부터, 없으면 -1)</summary>
+    public static readonly DependencyProperty HighlightedBoardProperty = DependencyProperty.Register(
+        nameof(HighlightedBoard), typeof(int), typeof(ZoneGridControl),
+        new FrameworkPropertyMetadata(-1, FrameworkPropertyMetadataOptions.AffectsRender,
+            static (d, _) => ((ZoneGridControl)d).ScrollToSelected()));
 
     public static readonly DependencyProperty MinCellSizeProperty = DependencyProperty.Register(
         nameof(MinCellSize), typeof(double), typeof(ZoneGridControl),
@@ -128,6 +148,18 @@ public sealed class ZoneGridControl : FrameworkElement
         set => SetValue(ViewportHeightProperty, value);
     }
 
+    public double ScrollOffset
+    {
+        get => (double)GetValue(ScrollOffsetProperty);
+        set => SetValue(ScrollOffsetProperty, value);
+    }
+
+    public int HighlightedBoard
+    {
+        get => (int)GetValue(HighlightedBoardProperty);
+        set => SetValue(HighlightedBoardProperty, value);
+    }
+
     public double MinCellSize
     {
         get => (double)GetValue(MinCellSizeProperty);
@@ -148,23 +180,73 @@ public sealed class ZoneGridControl : FrameworkElement
         double width = double.IsInfinity(availableSize.Width) && !double.IsNaN(ViewportWidth) ? ViewportWidth : availableSize.Width;
         double height = double.IsInfinity(availableSize.Height) && !double.IsNaN(ViewportHeight) ? ViewportHeight : availableSize.Height;
         _layout = ShowDetails
-            ? ZoneGridLayout.Fit(zone.BayCount, zone.LevelCount, width, height, MinCellSize, MaxCellSize,
-                LevelLabelWidth, BayLabelHeight, ZoneGridFold.Detail(CrpLimits.BaysPerBoard))
+            ? ZoneGridLayout.FitRow(zone.BayCount, zone.LevelCount, width, height, MaxCellSize, CrpLimits.BaysPerBoard,
+                LevelLabelWidth, BoardLabelHeight, BayLabelHeight, canScroll: double.IsInfinity(availableSize.Width))
             : ZoneGridLayout.Fit(zone.BayCount, zone.LevelCount, width, height, MinCellSize, MaxCellSize,
                 fold: ZoneGridFold.Card(CrpLimits.BaysPerBoard));
         return _layout.TotalSize;
     }
 
-    /// <summary>목록에서 고른 칸이 스크롤 밖에 있으면 보이게 옮긴다 (배치가 끝난 뒤).</summary>
+    /// <summary>구역 상세에서 방향키를 바로 쓸 수 있게 한다. 위치 찾기에 입력 중이면 빼앗지 않는다.</summary>
+    private void TakeFocus()
+    {
+        if (!ShowDetails || CellCommand != null) return;
+        Focusable = true;
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (IsVisible && Keyboard.FocusedElement is not TextBoxBase) Focus();
+        }, DispatcherPriority.Input);
+    }
+
+    /// <summary>방향키로 옆 칸을 고른다 (위 = 높은 단).</summary>
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || !ShowDetails || CellCommand != null || Keyboard.Modifiers != ModifierKeys.None) return;
+
+        var (bays, levels) = e.Key switch
+        {
+            Key.Left => (-1, 0),
+            Key.Right => (1, 0),
+            Key.Up => (0, 1),
+            Key.Down => (0, -1),
+            _ => (0, 0),
+        };
+        if (bays == 0 && levels == 0) return;
+        SetCurrentValue(SelectedIndexProperty, _layout.Move(SelectedIndex, bays, levels));
+        e.Handled = true;
+    }
+
+    /// <summary>옆으로만 넘칠 때는 휠로 옆으로 움직인다 (세로로도 넘치면 Shift+휠).</summary>
+    protected override void OnMouseWheel(MouseWheelEventArgs e)
+    {
+        base.OnMouseWheel(e);
+        if (e.Handled || !ShowDetails || FindScrollViewer() is not { ScrollableWidth: > 0 } scroll) return;
+        if (scroll.ScrollableHeight > 0 && Keyboard.Modifiers != ModifierKeys.Shift) return;
+        scroll.ScrollToHorizontalOffset(scroll.HorizontalOffset - e.Delta);
+        e.Handled = true;
+    }
+
+    private ScrollViewer? FindScrollViewer()
+    {
+        for (DependencyObject? d = VisualTreeHelper.GetParent(this); d != null; d = VisualTreeHelper.GetParent(d))
+            if (d is ScrollViewer scroll) return scroll;
+        return null;
+    }
+
+    /// <summary>목록에서 고른 칸(또는 보드)이 스크롤 밖에 있으면 보이게 옮긴다 (배치가 끝난 뒤).</summary>
     private void ScrollToSelected()
     {
+        TakeFocus();
         if (!ShowDetails || SelectedIndex < 0) return;
         Dispatcher.InvokeAsync(() =>
         {
             int index = SelectedIndex;
             if (index < 0 || index >= _layout.Bays * _layout.Levels) return;
             var rect = _layout.CellRect(index / _layout.Levels + 1, index % _layout.Levels);
-            rect.Inflate(_layout.CellWidth * 2, _layout.CellHeight * 2);
+            if (HighlightedBoard >= 0 && BoardRect(_layout, HighlightedBoard) is { } board) rect = board;
+            // 왼쪽 단 번호와 가장자리 표시에 가리지 않게 여유를 둔다.
+            rect.Inflate(_layout.CellWidth * 2 + (ScrollOffset > 0 || _layout.TotalSize.Width > ViewportWidth ? LevelLabelWidth : 0), _layout.CellHeight * 2);
             BringIntoView(rect);
         }, DispatcherPriority.Loaded);
     }
@@ -174,9 +256,13 @@ public sealed class ZoneGridControl : FrameworkElement
         base.OnMouseLeftButtonDown(e);
         if (!ShowDetails) return;
 
-        int index = _layout.HitTest(e.GetPosition(this));
+        var point = e.GetPosition(this);
+        int index = _layout.HitTest(point);
+        foreach (var hint in _edgeHints)
+            if (hint.Rect.Contains(point)) index = hint.Index;
         if (index >= 0)
         {
+            TakeFocus();
             if (CellCommand is { } command && Zone is { } zone) command.Execute(new ZoneCell(zone, index));
             else SetCurrentValue(SelectedIndexProperty, index);
             e.Handled = true;
@@ -240,7 +326,7 @@ public sealed class ZoneGridControl : FrameworkElement
         // 칸 안 온도: 칸이 넓으면 소수 첫째 자리까지, 좁으면 정수만, 더 좁으면 생략
         double cellWidth = layout.CellWidth;
         int valueMode = !details || layout.CellHeight < ZoneGridLayout.MinValueHeight ? 0 : cellWidth >= 32 ? 2 : cellWidth >= ZoneGridLayout.MinValueWidth ? 1 : 0;
-        double valueFontSize = Math.Min(Math.Min(14, layout.CellHeight * 0.7), valueMode == 2 ? cellWidth * 0.36 : cellWidth * 0.62);
+        double maxFontSize = Math.Min(14, layout.CellHeight * 0.7);
         var values = new Dictionary<(string, Brush), FormattedText>(); // 같은 온도가 많으므로 한 번 만든 글자를 다시 쓴다
 
         // 정상 칸을 먼저 그리고, 조금 크게 그리는 이상 칸을 위에 그린다.
@@ -256,9 +342,8 @@ public sealed class ZoneGridControl : FrameworkElement
                 if (emphasized) rect.Inflate(layout.GapX, layout.GapY);
                 DrawCell(dc, palette, cell, rect, zone.BlinkOn);
 
-                if (valueMode > 0 && cell.Temperature is double t && cell.Status is not (DetectorStatus.Unknown or DetectorStatus.Offline))
+                if (valueMode > 0 && ZoneMonitorViewModel.CellValue(cell, valueMode == 2) is { } text)
                 {
-                    string text = valueMode == 2 ? t.ToString("0.0", CultureInfo.InvariantCulture) : t.ToString("0", CultureInfo.InvariantCulture);
                     var brush = cell.Status switch
                     {
                         DetectorStatus.Normal => palette.TextSecondary,
@@ -269,11 +354,22 @@ public sealed class ZoneGridControl : FrameworkElement
                     if (!values.TryGetValue((text, brush), out var formatted))
                     {
                         var typeface = cell.Status == DetectorStatus.Normal ? ValueTypeface : StrongTypeface;
-                        values[(text, brush)] = formatted = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, valueFontSize, brush, pixelsPerDip);
+                        var (shown, fontSize) = ZoneMonitorViewModel.CellCause(cell) is { } cause
+                            ? ZoneGridLayout.FitCause(cause, rect.Width, rect.Height, maxFontSize)
+                            : (text, maxFontSize);
+                        values[(text, brush)] = formatted = new FormattedText(shown, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, fontSize, brush, pixelsPerDip);
+                        double room = rect.Width - (emphasized ? 1 : 0);
+                        if (formatted.Width > room) formatted.SetFontSize(fontSize * room / formatted.Width); // 세 자리 온도도 옆 칸을 덮지 않게
                     }
                     dc.DrawText(formatted, new Point(rect.X + (rect.Width - formatted.Width) / 2, rect.Y + (rect.Height - formatted.Height) / 2));
                 }
             }
+        }
+
+        if (details && BoardRect(layout, HighlightedBoard) is { } boardRect)
+        {
+            boardRect.Inflate(2, 2);
+            dc.DrawRectangle(null, palette.SelectionPen, boardRect);
         }
 
         int selected = SelectedIndex;
@@ -284,8 +380,13 @@ public sealed class ZoneGridControl : FrameworkElement
             dc.DrawRectangle(null, palette.SelectionPen, rect);
         }
 
-        if (details) DrawLabels(dc, layout, palette, zone.Config.BoardIds, pixelsPerDip);
-        else DrawCallouts(dc, layout, palette, zone.Callouts, pixelsPerDip);
+        _edgeHints.Clear();
+        if (details)
+        {
+            DrawLabels(dc, layout, palette, zone.Config.BoardIds, ScrollOffset, pixelsPerDip);
+            DrawEdgeHints(dc, layout, palette, cells, pixelsPerDip);
+        }
+        if (valueMode == 0) DrawCallouts(dc, layout, palette, zone.Callouts, pixelsPerDip);
     }
 
     /// <summary>이상 칸 옆에 위치와 값을 적는다. 자리가 없으면 급하지 않은 것부터 생략한다 (목록에는 모두 나옴).</summary>
@@ -370,7 +471,43 @@ public sealed class ZoneGridControl : FrameworkElement
         }
     }
 
-    private static void DrawLabels(DrawingContext dc, ZoneGridLayout layout, Palette palette, IReadOnlyList<string> boardIds, double pixelsPerDip)
+    /// <summary>보드가 맡는 칸 전체. 없는 보드면 null</summary>
+    private static Rect? BoardRect(ZoneGridLayout layout, int board)
+    {
+        int first = board * layout.BoardBays + 1;
+        return board < 0 || layout.BoardBays < 1 || first > layout.Bays
+            ? null
+            : layout.CellsRect(first, Math.Min(layout.Bays, first + layout.BoardBays - 1), 0, layout.Levels - 1);
+    }
+
+    /// <summary>옆으로 스크롤해 안 보이는 화재·주의 수를 그쪽 가장자리에 적는다 (놓치지 않게). 보이는 칸을 덮지 않게 보드 번호 줄에 그린다. 누르면 가장 가까운 칸으로 간다.</summary>
+    private void DrawEdgeHints(DrawingContext dc, ZoneGridLayout layout, Palette palette, DetectorCellView[] cells, double pixelsPerDip)
+    {
+        if (double.IsNaN(ViewportWidth) || layout.TotalSize.Width <= ViewportWidth) return;
+
+        double left = ScrollOffset, right = Math.Min(ScrollOffset + ViewportWidth, layout.TotalSize.Width);
+        double leftX = left + layout.Left, rightX = right;
+        foreach (var status in (ReadOnlySpan<DetectorStatus>)[DetectorStatus.Alarm, DetectorStatus.Warning])
+        {
+            var hidden = layout.CountOutside(cells, status, left + layout.Left, right);
+            if (hidden.Before > 0) leftX = Draw($"◀ {StatusNames.Of(status)} {hidden.Before:N0}", hidden.NearestBefore, true, leftX) + 4;
+            if (hidden.After > 0) rightX = Draw($"{StatusNames.Of(status)} {hidden.After:N0} ▶", hidden.NearestAfter, false, rightX) - 4;
+
+            double Draw(string value, int index, bool atLeft, double x)
+            {
+                var text = new FormattedText(value, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, StrongTypeface, 14,
+                    status == DetectorStatus.Warning ? palette.TextDark : Brushes.White, pixelsPerDip);
+                double width = Math.Ceiling(text.Width) + 16;
+                var rect = new Rect(Math.Round(atLeft ? x : x - width), 0, width, layout.Top - 3);
+                dc.DrawRoundedRectangle(palette.FillOf(status), palette.CalloutPen, rect, 4, 4);
+                dc.DrawText(text, new Point(rect.X + 8, rect.Y + (rect.Height - text.Height) / 2));
+                _edgeHints.Add((rect, index));
+                return atLeft ? rect.Right : rect.Left;
+            }
+        }
+    }
+
+    private static void DrawLabels(DrawingContext dc, ZoneGridLayout layout, Palette palette, IReadOnlyList<string> boardIds, double scrollOffset, double pixelsPerDip)
     {
         const double fontSize = 13;
         const double minSpacing = 28;
@@ -382,13 +519,7 @@ public sealed class ZoneGridControl : FrameworkElement
             int firstBay = band * layout.BaysPerBand + 1;
             int lastBay = Math.Min(layout.Bays, firstBay + layout.BaysPerBand - 1);
 
-            for (int level = 0; level < layout.Levels; level += levelStep)
-            {
-                var text = Label(level.ToString(CultureInfo.InvariantCulture), fontSize, palette, pixelsPerDip);
-                var rect = layout.CellRect(firstBay, level);
-                dc.DrawText(text, new Point(layout.Left - 6 - text.Width, rect.Y + (rect.Height - text.Height) / 2));
-            }
-
+            // 단 번호는 옆으로 스크롤해도 왼쪽에 남긴다 (아래에서 칸·연 번호를 그린 뒤 덮어 그림).
             // 줄의 첫 연은 항상 쓰고, 바로 옆 번호는 겹치면 뺀다.
             for (int bay = firstBay; bay <= lastBay; bay++)
             {
@@ -408,6 +539,14 @@ public sealed class ZoneGridControl : FrameworkElement
                 if (text.Width > area.Width) text = Label(boardIds[board], fontSize, palette, pixelsPerDip);
                 if (text.Width <= area.Width) dc.DrawText(text, new Point(area.X, layout.BandTop(band) - text.Height - 2));
             }
+        }
+
+        if (scrollOffset > 0) dc.DrawRectangle(palette.Surface, null, new Rect(scrollOffset, 0, layout.Left, layout.TotalSize.Height));
+        for (int level = 0; level < layout.Levels; level += levelStep)
+        {
+            var text = Label(level.ToString(CultureInfo.InvariantCulture), fontSize, palette, pixelsPerDip);
+            var rect = layout.CellRect(1, level);
+            dc.DrawText(text, new Point(scrollOffset + layout.Left - 6 - text.Width, rect.Y + (rect.Height - text.Height) / 2));
         }
     }
 
@@ -433,6 +572,7 @@ public sealed class ZoneGridControl : FrameworkElement
         public required Brush TextDark { get; init; }
         public required Brush TextSecondary { get; init; }
         public required Pen CalloutPen { get; init; }
+        public required Brush Surface { get; init; }
         public required Brush TextMuted { get; init; }
 
         public Brush FillOf(DetectorStatus status) => status switch
@@ -475,6 +615,7 @@ public sealed class ZoneGridControl : FrameworkElement
                 TextDark = Get("TextPrimaryBrush", Colors.Black),
                 TextMuted = Get("TextSecondaryBrush", Colors.Gray),
                 TextSecondary = Get("DetectorNormalTextBrush", Colors.DimGray),
+                Surface = Get("SurfaceBrush", Colors.White),
                 CalloutPen = MakePen(Get("SurfaceBrush", Colors.White), 1.5),
             };
             return s_cached;

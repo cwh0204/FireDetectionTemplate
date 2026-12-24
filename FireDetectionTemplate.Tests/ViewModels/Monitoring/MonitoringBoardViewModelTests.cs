@@ -237,7 +237,33 @@ public class MonitoringBoardViewModelTests
         Assert.True(overview.IsDetailOpen);
         var info = overview.SelectedCell!;
         Assert.Equal(("5연 3단", "화재", "연기", "27.5℃"), (info.Title, info.StatusText, info.CauseText, info.TemperatureText));
-        Assert.Equal("001 (1~16연)", info.DeviceText);
+        Assert.Equal("CRP 001 (1~16연)", info.DeviceText);
+    }
+
+    [Fact]
+    public void 보드_줄을_누르면_그_보드를_표시하고_다른_칸을_고르면_끈다()
+    {
+        Apply(Config());
+        var board = CreateBoard();
+        var overview = new OverviewViewModel(board, _time, _resets, _dialogs, _picker);
+        Send((5, 3, ReportedCondition.SmokeDetected, 27.5));
+        _engine.CheckDevices(_time.GetUtcNow().AddSeconds(13)); // 보드 001·002 모두 두절 (화재 칸은 화재로 남음)
+        board.Refresh();
+        var zone = board.Zones[0];
+
+        overview.OpenZone(zone);
+        Assert.Equal(-1, overview.HighlightedBoard); // 가장 급한 것은 화재 칸 하나
+        Assert.Equal("5연 3단", Assert.Single(overview.DetailIssues, r => r.IsSelected).Issue.Place);
+
+        overview.OpenIssue(overview.DetailIssues.Single(r => r.Issue.Place == "CRP 002"));
+        Assert.Equal(1, overview.HighlightedBoard);
+        Assert.Equal("CRP 002", Assert.Single(overview.DetailIssues, r => r.IsSelected).Issue.Place);
+
+        overview.SelectedIndex = zone.IndexOf(5, 3);
+        Assert.Equal(-1, overview.HighlightedBoard);
+
+        overview.GoBackCommand.Execute(null);
+        Assert.False(overview.IsDetailOpen);
     }
 
     [Fact]
@@ -690,7 +716,18 @@ public class MonitoringBoardViewModelTests
         var info = OverviewViewModel.Describe(zone, cell, T0.AddSeconds(42));
 
         Assert.EndsWith("(42초 전)", info.LastReceivedText);
-        Assert.Equal("002 (17~32연) · 통신 두절", info.DeviceText);
+        Assert.Equal("CRP 002 (17~32연) · 통신 두절", info.DeviceText);
         Assert.Equal("-", info.CauseText);
+        Assert.Equal(("-", "마지막 값 25.0℃"), (info.TemperatureText, info.DeltaText)); // 오래된 온도를 크게 보이지 않음
+    }
+
+    [Fact]
+    public void 통신이_끊긴_화재_칸은_온도를_남기고_오래된_값임을_알린다()
+    {
+        var cell = new DetectorCellView(20, 1, DetectorStatus.Alarm, DetectorCause.HighTemperature, 72.0, T0, DeviceOffline: true);
+
+        var info = OverviewViewModel.Describe(Zone1(), cell, T0.AddSeconds(42), 25);
+
+        Assert.Equal(("72.0℃", "통신이 끊기기 전 마지막 값"), (info.TemperatureText, info.DeltaText));
     }
 }

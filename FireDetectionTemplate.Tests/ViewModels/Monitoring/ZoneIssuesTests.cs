@@ -44,7 +44,7 @@ public class ZoneIssuesTests
         var issues = ZoneIssues.Build(s_zone, cells);
 
         Assert.Equal(["4연 1단", "3연 0단", "CRP 002", "1연 0단", "2연 0단"], issues.Select(i => i.Place));
-        Assert.Equal(["72.0℃", "48.0℃", "64개", "1개", "1개"], issues.Select(i => i.ValueText));
+        Assert.Equal(["72.0℃", "48.0℃", "64개", "고장", "두절"], issues.Select(i => i.ValueText));
         Assert.Equal(3 * 4 + 1, issues[0].CellIndex);
     }
 
@@ -101,6 +101,33 @@ public class ZoneIssuesTests
         var issue = Assert.Single(ZoneIssues.Build(s_zone, Cells(Cell(1, 0, DetectorStatus.Alarm, DetectorCause.HighTemperature, 70, deviceOffline: true))));
 
         Assert.Equal((DetectorStatus.Alarm, 0), (issue.Status, issue.Rank));
+    }
+
+    [Fact]
+    public void 보드로_묶인_줄은_그_보드의_같은_상태_칸_모두에_해당한다()
+    {
+        var cells = Cells([Cell(2, 0, DetectorStatus.Alarm, DetectorCause.Smoke, 23), .. Board(17, DetectorStatus.Offline, deviceOffline: true)]);
+        var issues = ZoneIssues.Build(s_zone, cells);
+        var (fire, board) = (issues[0], issues[1]);
+
+        Assert.Equal((null, 1), (fire.Board, board.Board));
+        Assert.True(board.Covers(20 * 4 + 2, cells[20 * 4 + 2]));
+        Assert.False(board.Covers(4, cells[4]));
+        Assert.True(fire.Covers(4, cells[4]));
+        Assert.False(fire.Covers(5, cells[5]));
+    }
+
+    [Theory]
+    [InlineData(DetectorStatus.Alarm, DetectorCause.Smoke, "연기", "연기")]
+    [InlineData(DetectorStatus.Alarm, DetectorCause.Gas, "가스", "가스")]
+    [InlineData(DetectorStatus.Alarm, DetectorCause.HighTemperature | DetectorCause.Smoke, "72.4", "72")]
+    [InlineData(DetectorStatus.Normal, DetectorCause.None, "72.4", "72")]
+    [InlineData(DetectorStatus.Offline, DetectorCause.None, null, null)]
+    public void 연기_화재_칸에는_온도_대신_원인을_쓴다(DetectorStatus status, DetectorCause cause, string? wide, string? narrow)
+    {
+        var cell = Cell(1, 0, status, cause, 72.4);
+
+        Assert.Equal((wide, narrow), (ZoneMonitorViewModel.CellValue(cell, true), ZoneMonitorViewModel.CellValue(cell, false)));
     }
 
     [Theory]
