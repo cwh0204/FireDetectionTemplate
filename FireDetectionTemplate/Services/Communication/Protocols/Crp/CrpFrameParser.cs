@@ -63,7 +63,7 @@ public sealed class CrpFrameParser : IFrameParser
             return FrameParseResult.Invalid($"헤더가 {header.Length}자 (8자 이상이어야 함)");
 
         if (!TryParseDigits(header[..3], out _))
-            return FrameParseResult.Invalid("보드 ID가 숫자 3자리가 아님");
+            return FrameParseResult.Invalid("CRP ID가 숫자 3자리가 아님");
 
         if (!TryParseDigits(header.Slice(3, 2), out int bays) || bays < 1 || bays > CrpLimits.BaysPerBoard)
             return FrameParseResult.Invalid($"헤더의 연 수가 1~{CrpLimits.BaysPerBoard} 범위가 아님");

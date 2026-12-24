@@ -175,9 +175,9 @@ public class DetectorResetTests
     // ------------------------------------------------------------------ 기록
 
     [Theory]
-    [InlineData(DeviceCommandOutcome.Acknowledged, "[감지기 리셋] 1라인, 17연 3단, 보드 002, 명령 받음")]
-    [InlineData(DeviceCommandOutcome.NoResponse, "[감지기 리셋] 1라인, 17연 3단, 보드 002, 응답 없음")]
-    [InlineData(DeviceCommandOutcome.NotConnected, "[감지기 리셋] 1라인, 17연 3단, 보드 002, 연결 안 됨 (보내지 않음)")]
+    [InlineData(DeviceCommandOutcome.Acknowledged, "[감지기 리셋] 1라인, 17연 3단, CRP 002, 명령 받음")]
+    [InlineData(DeviceCommandOutcome.NoResponse, "[감지기 리셋] 1라인, 17연 3단, CRP 002, 응답 없음")]
+    [InlineData(DeviceCommandOutcome.NotConnected, "[감지기 리셋] 1라인, 17연 3단, CRP 002, 연결 안 됨 (보내지 않음)")]
     public async Task 결과를_이벤트로_남긴다(DeviceCommandOutcome outcome, string expected)
     {
         var store = new FakeStore();

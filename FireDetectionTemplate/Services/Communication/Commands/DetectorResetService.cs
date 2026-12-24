@@ -50,7 +50,7 @@ public sealed class DetectorResetService(
             }
             else
             {
-                device = $"보드 {command.SourceId}, ";
+                device = $"CRP {command.SourceId}, ";
                 outcome = await sender.SendAsync(command, ResponseTimeout, cancellationToken).ConfigureAwait(false);
             }
         }

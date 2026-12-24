@@ -241,9 +241,9 @@ public sealed partial class OverviewViewModel : ObservableObject
 
         ResetStatusText = $"{place}: " + outcome switch
         {
-            DeviceCommandOutcome.Acknowledged => "보드가 리셋 명령을 받았습니다. 감지기가 정상 값을 보내면 상태가 바뀝니다.",
-            DeviceCommandOutcome.NoResponse => "보드가 응답하지 않습니다. 리셋됐는지 알 수 없습니다.",
-            DeviceCommandOutcome.NotConnected => "보드가 연결되어 있지 않아 보내지 않았습니다.",
+            DeviceCommandOutcome.Acknowledged => "CRP가 리셋 명령을 받았습니다. 감지기가 정상 값을 보내면 상태가 바뀝니다.",
+            DeviceCommandOutcome.NoResponse => "CRP가 응답하지 않습니다. 리셋됐는지 알 수 없습니다.",
+            DeviceCommandOutcome.NotConnected => "CRP가 연결되어 있지 않아 보내지 않았습니다.",
             _ => "리셋 명령을 보내지 못했습니다. 자세한 내용은 로그를 확인하세요.",
         };
     }
@@ -311,7 +311,7 @@ public sealed partial class OverviewViewModel : ObservableObject
 
             if (silentDevices.Contains(choice.Device))
             {
-                notDone.Add(("보드가 응답하지 않아 건너뜀", choice.Place));
+                notDone.Add(("CRP가 응답하지 않아 건너뜀", choice.Place));
                 continue;
             }
 
@@ -327,12 +327,12 @@ public sealed partial class OverviewViewModel : ObservableObject
             notDone.Add((outcome switch
             {
                 DeviceCommandOutcome.NoResponse => "응답 없음",
-                DeviceCommandOutcome.NotConnected => "보드 연결 안 됨",
+                DeviceCommandOutcome.NotConnected => "CRP 연결 안 됨",
                 _ => "전송 실패",
             }, choice.Place));
         }
 
-        var lines = new List<string> { $"{zoneName}: {picked.Count:N0}개 중 {acknowledged:N0}개를 보드가 받았습니다." };
+        var lines = new List<string> { $"{zoneName}: {picked.Count:N0}개 중 {acknowledged:N0}개를 CRP가 받았습니다." };
         lines.AddRange(notDone.GroupBy(x => x.Reason).Select(g => $"{g.Key} {g.Count():N0}개: {Places([.. g.Select(x => x.Place)])}"));
         if (acknowledged > 0) lines.Add("감지기가 정상 값을 보내면 상태가 바뀝니다.");
         return string.Join("\n", lines);

@@ -81,7 +81,7 @@
                                                    VerticalAlignment="Center"
                                                    FontSize="14"
                                                    Foreground="{StaticResource TextSecondaryBrush}"
-                                                   Text="{Binding Choice.Device, StringFormat=보드 {0}}" />
+                                                   Text="{Binding Choice.Device, StringFormat=CRP {0}}" />
                                     </Grid>
                                 </CheckBox>
                             </DataTemplate>

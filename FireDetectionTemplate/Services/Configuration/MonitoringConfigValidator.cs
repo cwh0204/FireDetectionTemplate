@@ -107,16 +107,16 @@ public static class MonitoringConfigValidator
                 errors.Add(new(at, $"연 수는 1~{MaxBayCount} 사이여야 합니다."));
 
             if (zone.LevelCount is < 1 or > CrpLimits.MaxLevels)
-                errors.Add(new(at, $"단 수는 1~{CrpLimits.MaxLevels} 사이여야 합니다 (CRP 보드 최대 {CrpLimits.MaxLevels}단)."));
+                errors.Add(new(at, $"단 수는 1~{CrpLimits.MaxLevels} 사이여야 합니다 (CRP 최대 {CrpLimits.MaxLevels}단)."));
 
             int requiredBoards = CrpLimits.RequiredBoardCount(zone.BayCount);
             if (zone.BayCount >= 1 && zone.BoardIds.Count != requiredBoards)
-                errors.Add(new(at, $"{zone.BayCount}연에는 보드 {requiredBoards}개가 필요합니다 (보드 1개당 {CrpLimits.BaysPerBoard}연, 현재 {zone.BoardIds.Count}개)."));
+                errors.Add(new(at, $"{zone.BayCount}연에는 CRP {requiredBoards}개가 필요합니다 (CRP 1개당 {CrpLimits.BaysPerBoard}연, 현재 {zone.BoardIds.Count}개)."));
 
             for (int i = 0; i < zone.BoardIds.Count; i++)
             {
                 if (!IsValidBoardId(zone.BoardIds[i]))
-                    errors.Add(new(at, $"{i + 1}번 보드 ID는 숫자 {CrpLimits.BoardIdLength}자리여야 합니다 (예: 001)."));
+                    errors.Add(new(at, $"{i + 1}번 CRP ID는 숫자 {CrpLimits.BoardIdLength}자리여야 합니다 (예: 001)."));
             }
         }
 
@@ -129,7 +129,7 @@ public static class MonitoringConfigValidator
         foreach (var group in duplicateBoards)
         {
             string zones = string.Join(", ", group.Select(x => $"'{DisplayName(x.Zone)}'").Distinct());
-            errors.Add(new($"구역 {zones}", $"보드 ID {group.Key.BoardId}가 같은 채널 안에서 중복됩니다."));
+            errors.Add(new($"구역 {zones}", $"CRP ID {group.Key.BoardId}가 같은 채널 안에서 중복됩니다."));
         }
     }
 

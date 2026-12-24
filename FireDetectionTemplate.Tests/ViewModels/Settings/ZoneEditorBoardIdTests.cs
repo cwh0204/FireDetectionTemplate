@@ -55,7 +55,7 @@ public class ZoneEditorBoardIdTests
 
         var error = Assert.Single(MonitoringConfigValidator.Validate(config));
 
-        Assert.Contains("보드 ID 001", error.ToString());
+        Assert.Contains("CRP ID 001", error.ToString());
     }
 
     [Theory]

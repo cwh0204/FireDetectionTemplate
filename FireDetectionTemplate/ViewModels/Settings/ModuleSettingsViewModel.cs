@@ -16,7 +16,7 @@ namespace FireDetectionTemplate.ViewModels.Settings;
 /// <param name="Boards">이 모듈로 데이터를 보내는 보드 번호. 없으면 빈 글자</param>
 public sealed record ModuleRow(NetworkModule Module, string Boards)
 {
-    public string Title => Boards.Length > 0 ? $"보드 {Boards}" : "수신 중인 보드 없음";
+    public string Title => Boards.Length > 0 ? $"CRP {Boards}" : "수신 중인 CRP 없음";
     public string Detail => $"{Module.Ip} · {Module.Model} (펌웨어 {Module.Version})";
 }
 
@@ -288,7 +288,7 @@ public sealed partial class ModuleSettingsViewModel : ObservableObject
 
     private string ConfirmMessage(ModuleRow row, IReadOnlyDictionary<string, string> values, IReadOnlyList<ModuleSettingViewModel> changed)
     {
-        string target = row.Boards.Length > 0 ? $"보드 {row.Boards}" : "이 모듈에 연결된 보드";
+        string target = row.Boards.Length > 0 ? $"CRP {row.Boards}" : "이 모듈에 연결된 CRP";
         var lines = changed.Select(s => $"{s.Label}: {s.OriginalText} → {s.DisplayText}").ToList();
         lines.Add(string.Empty);
         lines.Add($"모듈이 재시작하는 동안 {target}의 감지기는 감시되지 않으며, 통신 두절이 표시될 수 있습니다.");

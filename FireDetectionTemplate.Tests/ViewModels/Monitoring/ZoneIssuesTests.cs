@@ -43,7 +43,7 @@ public class ZoneIssuesTests
 
         var issues = ZoneIssues.Build(s_zone, cells);
 
-        Assert.Equal(["4연 1단", "3연 0단", "보드 002", "1연 0단", "2연 0단"], issues.Select(i => i.Place));
+        Assert.Equal(["4연 1단", "3연 0단", "CRP 002", "1연 0단", "2연 0단"], issues.Select(i => i.Place));
         Assert.Equal(["72.0℃", "48.0℃", "64개", "1개", "1개"], issues.Select(i => i.ValueText));
         Assert.Equal(3 * 4 + 1, issues[0].CellIndex);
     }
@@ -55,7 +55,7 @@ public class ZoneIssuesTests
         var many = ZoneIssues.Build(s_zone, Cells([.. Enumerable.Range(1, 6).Select(b => Cell(b, 0, DetectorStatus.Fault))]));
 
         Assert.Equal(5, few.Count);
-        Assert.Equal(("보드 001", "6개"), (Assert.Single(many).Place, many[0].ValueText));
+        Assert.Equal(("CRP 001", "6개"), (Assert.Single(many).Place, many[0].ValueText));
     }
 
     [Fact]
@@ -83,11 +83,16 @@ public class ZoneIssuesTests
     }
 
     [Fact]
-    public void 붙어_있어도_끊긴_보드는_따로_표시한다()
+    public void 두절은_격자_위에_표시하지_않고_목록에만_나온다()
     {
-        var callouts = ZoneIssues.BuildCallouts(s_zone, Cells([.. Board(1, DetectorStatus.Offline, true), .. Board(17, DetectorStatus.Offline, true)]));
+        var cells = Cells([
+            .. Board(1, DetectorStatus.Offline, deviceOffline: true),
+            Cell(3, 1, DetectorStatus.Alarm, DetectorCause.HighTemperature, 70, deviceOffline: true),
+            Cell(20, 0, DetectorStatus.Offline),
+            Cell(25, 2, DetectorStatus.Fault)]);
 
-        Assert.Equal(["보드 001 두절", "보드 002 두절"], callouts.Select(c => c.Text));
+        Assert.Equal(["3연 1단 70.0℃", "25연 2단 고장"], ZoneIssues.BuildCallouts(s_zone, cells).Select(c => c.Text));
+        Assert.Equal(["3연 1단", "CRP 001", "25연 2단", "20연 0단"], ZoneIssues.Build(s_zone, cells).Select(i => i.Place));
     }
 
     [Fact]

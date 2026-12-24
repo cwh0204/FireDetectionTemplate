@@ -35,7 +35,7 @@ public class ModuleSettingsViewModelTests
     {
         await _vm.SearchCommand.ExecuteAsync(null);
 
-        Assert.Equal("보드 007", _vm.SelectedModule!.Title);
+        Assert.Equal("CRP 007", _vm.SelectedModule!.Title);
         Assert.True(_vm.CanEdit);
         Assert.Equal("192.168.0.101", Field("LI").Value);
         Assert.Equal("115200", Field("BR").DisplayText);
@@ -53,7 +53,7 @@ public class ModuleSettingsViewModelTests
 
         _vm.SelectedModule = _vm.Modules[1];
         Assert.True(_vm.IsLoaded);
-        Assert.Equal("수신 중인 보드 없음", _vm.SelectedModule.Title);
+        Assert.Equal("수신 중인 CRP 없음", _vm.SelectedModule.Title);
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public class ModuleSettingsViewModelTests
         Assert.Equal(new Dictionary<string, string> { ["RH"] = "192.168.0.10", ["RP"] = "5000" }, _service.Saved);
         string message = Assert.Single(_dialogs.Messages);
         Assert.Contains("보낼 포트: 4000 → 5000", message);
-        Assert.Contains("보드 007의 감지기는 감시되지 않으며", message);
+        Assert.Contains("CRP 007의 감지기는 감시되지 않으며", message);
         Assert.DoesNotContain("주의:", message);
         Assert.False(_vm.HasChanges);
         Assert.False(_vm.IsStatusError);

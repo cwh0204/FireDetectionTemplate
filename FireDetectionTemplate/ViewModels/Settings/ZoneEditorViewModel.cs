@@ -78,8 +78,8 @@ public sealed partial class ZoneEditorViewModel : ObservableObject
         : $"단은 {CrpLimits.MaxLevels}개(0~{CrpLimits.MaxLevels - 1}단)까지 넣을 수 있습니다.";
 
     public string BoardHint => TryParse(BayCountText, out int bays) && bays > 0
-        ? $"{bays}연 → 보드 {CrpLimits.RequiredBoardCount(bays)}개 (보드 1개당 최대 {CrpLimits.BaysPerBoard}연 × {CrpLimits.MaxLevels}단)"
-        : $"보드 1개당 최대 {CrpLimits.BaysPerBoard}연 × {CrpLimits.MaxLevels}단";
+        ? $"{bays}연 → CRP {CrpLimits.RequiredBoardCount(bays)}개 (CRP 1개당 최대 {CrpLimits.BaysPerBoard}연 × {CrpLimits.MaxLevels}단)"
+        : $"CRP 1개당 최대 {CrpLimits.BaysPerBoard}연 × {CrpLimits.MaxLevels}단";
 
     partial void OnBayCountTextChanged(string value)
     {

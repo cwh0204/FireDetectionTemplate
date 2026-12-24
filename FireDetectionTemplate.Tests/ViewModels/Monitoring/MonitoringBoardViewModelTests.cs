@@ -348,7 +348,7 @@ public class MonitoringBoardViewModelTests
         Assert.Equal([new DetectorLocation(1, 5, 3)], _resets.Requests);
         Assert.Contains("1라인, 5연 3단", _dialogs.LastMessage);
         Assert.Contains("지금 화재 상태", _dialogs.LastMessage);
-        Assert.StartsWith("5연 3단: 보드가 리셋 명령을 받았습니다", overview.ResetStatusText);
+        Assert.StartsWith("5연 3단: CRP가 리셋 명령을 받았습니다", overview.ResetStatusText);
         board.Refresh();
         Assert.Equal(DetectorStatus.Alarm, overview.SelectedCell!.Status);
 
@@ -488,7 +488,7 @@ public class MonitoringBoardViewModelTests
         Assert.Contains("화재 상태인 감지기가 1개", _dialogs.LastMessage);
         Assert.Contains("2개 중 1번째, 5연 3단", progress[0]);
         Assert.Contains("2개 중 2번째, 7연 0단", progress[1]);
-        Assert.StartsWith("1라인: 2개 중 2개를 보드가 받았습니다.", overview.ResetManyStatusText);
+        Assert.StartsWith("1라인: 2개 중 2개를 CRP가 받았습니다.", overview.ResetManyStatusText);
         Assert.True(overview.ResetManyCommand.CanExecute(null));
         board.Refresh();
         Assert.Equal(1, board.Zones[0].Alarm); // 화면 상태는 그대로 둔다
@@ -519,7 +519,7 @@ public class MonitoringBoardViewModelTests
 
     [Theory]
     [InlineData(DeviceCommandOutcome.NoResponse, "응답 없음 1개: 6연 0단")]
-    [InlineData(DeviceCommandOutcome.NotConnected, "보드 연결 안 됨 1개: 6연 0단")]
+    [InlineData(DeviceCommandOutcome.NotConnected, "CRP 연결 안 됨 1개: 6연 0단")]
     [InlineData(DeviceCommandOutcome.Failed, "전송 실패 1개: 6연 0단")]
     public async Task 응답이_없는_보드는_남은_감지기를_건너뛴다(DeviceCommandOutcome outcome, string expected)
     {

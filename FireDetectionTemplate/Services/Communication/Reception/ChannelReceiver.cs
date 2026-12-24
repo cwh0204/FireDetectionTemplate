@@ -230,7 +230,7 @@ public sealed class ChannelReceiver : ITransportHandler
         {
             if (FirstReport(message.SourceId, "unknown"))
             {
-                _logger.LogWarning("[{Channel}] 구역에 등록되지 않은 장비 {Source}({Remote})의 데이터를 버립니다. 설정 화면의 보드 배치를 확인하세요",
+                _logger.LogWarning("[{Channel}] 구역에 등록되지 않은 장비 {Source}({Remote})의 데이터를 버립니다. 설정 화면의 CRP 배치를 확인하세요",
                     Name, message.SourceId, raw.RemoteEndPoint);
             }
             return;

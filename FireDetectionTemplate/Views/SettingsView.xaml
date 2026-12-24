@@ -287,7 +287,7 @@
 
                                 <TextBlock Margin="0,28,0,4"
                                            Style="{StaticResource CardTitleStyle}"
-                                           Text="CRP 보드 배치" />
+                                           Text="CRP 배치" />
                                 <TextBlock Margin="0,0,0,14"
                                            Style="{StaticResource FormHintStyle}"
                                            Text="{Binding BoardHint}" />

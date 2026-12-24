@@ -82,7 +82,7 @@ public sealed class MonitoringConfigValidatorTests
     public void 보드_수가_연_수와_맞지_않으면_오류()
     {
         var config = TwoLines() with { Zones = [Zone(1, "1라인", 70, 13, 1, "001", "002", "003", "004")] };
-        AssertSingleError(config, "보드 5개가 필요");
+        AssertSingleError(config, "CRP 5개가 필요");
     }
 
     [Theory]
@@ -103,7 +103,7 @@ public sealed class MonitoringConfigValidatorTests
         {
             Zones = [Zone(1, "A", 16, 13, 1, "001"), Zone(2, "B", 16, 13, 1, "001")],
         };
-        AssertSingleError(config, "보드 ID 001");
+        AssertSingleError(config, "CRP ID 001");
     }
 
     [Fact]

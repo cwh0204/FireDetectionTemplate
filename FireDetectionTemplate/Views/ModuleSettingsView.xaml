@@ -93,7 +93,7 @@
                              MaxLength="{Binding SearchIdMaxLength}"
                              Style="{StaticResource ModernTextBoxStyle}"
                              Text="{Binding SearchIdText, UpdateSourceTrigger=PropertyChanged}" />
-                    <TextBlock Style="{StaticResource FormHintStyle}" Text="보드에 달린 위즈넷 모듈(WIZ107SR 등)을 찾습니다." />
+                    <TextBlock Style="{StaticResource FormHintStyle}" Text="CRP에 달린 위즈넷 모듈(WIZ107SR 등)을 찾습니다." />
                 </StackPanel>
 
                 <ListBox IsEnabled="{Binding CanSelect}"
@@ -205,10 +205,10 @@
                                           ItemsPanel="{StaticResource TwoColumns}"
                                           ItemsSource="{Binding ConnectionSettings}" />
 
-                            <TextBlock Margin="0,10,0,0" Style="{StaticResource CardTitleStyle}" Text="보드 쪽 통신 (보기만)" />
+                            <TextBlock Margin="0,10,0,0" Style="{StaticResource CardTitleStyle}" Text="CRP 쪽 통신 (보기만)" />
                             <TextBlock Margin="0,4,0,12"
                                        Style="{StaticResource FormHintStyle}"
-                                       Text="잘못 바꾸면 보드와 통신이 끊겨 여기서는 바꿀 수 없습니다." />
+                                       Text="잘못 바꾸면 CRP와 통신이 끊겨 여기서는 바꿀 수 없습니다." />
                             <ItemsControl Focusable="False"
                                           ItemTemplate="{StaticResource ReadOnlyTemplate}"
                                           ItemsPanel="{StaticResource ThreeColumns}"

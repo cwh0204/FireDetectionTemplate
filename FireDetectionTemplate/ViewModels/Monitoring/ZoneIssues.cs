@@ -73,11 +73,11 @@ public static class ZoneIssues
         foreach (var ((board, status, device), indexes) in groups)
         {
             int rank = device ? 2 : status == DetectorStatus.Fault ? 3 : 4;
-            string detail = device ? "보드 통신 두절" : status == DetectorStatus.Fault ? "감지기 고장" : "감지기 두절";
+            string detail = device ? "CRP 통신 두절" : status == DetectorStatus.Fault ? "감지기 고장" : "감지기 두절";
             if (device || indexes.Count > MaxRowsPerBoard)
             {
                 issues.Add(new ZoneIssue($"{zone.Id}/{status}/{device}/board{board}", zone.Id, status, indexes[0],
-                    $"보드 {BoardName(zone, board)}", detail, $"{indexes.Count:N0}개", rank));
+                    $"CRP {BoardName(zone, board)}", detail, $"{indexes.Count:N0}개", rank));
             }
             else
             {
@@ -105,6 +105,9 @@ public static class ZoneIssues
                 c.Status == DetectorStatus.Fault ? "감지기 고장" : ValueOf(c),
                 BoardName(zone, BoardOf(c))))];
 
+    /// <summary>
+    /// 격자 위 위치 표시. 두절은 만들지 않습니다 (회색 칸과 "확인할 곳" 목록으로 알 수 있고, 표시가 다른 칸의 상태를 가림).
+    /// </summary>
     public static IReadOnlyList<ZoneCallout> BuildCallouts(ZoneConfig zone, ReadOnlySpan<DetectorCellView> cells)
     {
         int levels = zone.LevelCount;
@@ -114,11 +117,10 @@ public static class ZoneIssues
 
         for (int start = 0; start < cells.Length; start++)
         {
-            if (visited[start] || cells[start].Status is DetectorStatus.Normal or DetectorStatus.Unknown) continue;
+            if (visited[start] || cells[start].Status is DetectorStatus.Normal or DetectorStatus.Unknown or DetectorStatus.Offline) continue;
 
-            // 붙어 있는(대각선 포함) 같은 상태의 칸을 모은다. 끊긴 보드끼리는 붙어 있어도 따로 표시한다.
+            // 붙어 있는(대각선 포함) 같은 상태의 칸을 모은다.
             var first = cells[start];
-            bool device = first.Status == DetectorStatus.Offline && first.DeviceOffline;
             int minBay = first.Bay, maxBay = first.Bay, minLevel = first.Level, maxLevel = first.Level, count = 0;
             double? hottest = null;
             var cause = DetectorCause.None;
@@ -143,8 +145,6 @@ public static class ZoneIssues
                         if (bay < 1 || bay > zone.BayCount || level < 0 || level >= levels) continue;
                         int next = (bay - 1) * levels + level;
                         if (visited[next] || cells[next].Status != first.Status) continue;
-                        if (first.Status == DetectorStatus.Offline
-                            && (cells[next].DeviceOffline != device || (device && BoardOf(cells[next]) != BoardOf(first)))) continue;
                         visited[next] = true;
                         stack.Push(next);
                     }
@@ -155,7 +155,6 @@ public static class ZoneIssues
             string text = first.Status switch
             {
                 DetectorStatus.Alarm or DetectorStatus.Warning => $"{place} {ValueOf(first with { Cause = cause, Temperature = hottest })}",
-                _ when device => $"보드 {BoardName(zone, BoardOf(first))} 두절",
                 _ when count == 1 => $"{place} {StatusNames.Of(first.Status)}",
                 _ => $"{StatusNames.Of(first.Status)} {count:N0}개",
             };
@@ -166,8 +165,7 @@ public static class ZoneIssues
         {
             DetectorStatus.Alarm => 0,
             DetectorStatus.Warning => 1,
-            DetectorStatus.Fault => 2,
-            _ => 3,
+            _ => 2,
         }).ThenByDescending(c => c.Count)];
     }
 

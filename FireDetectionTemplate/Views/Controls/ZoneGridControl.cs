@@ -317,7 +317,7 @@ public sealed class ZoneGridControl : FrameworkElement
             Rect? place;
             if (target.Width >= size.Width && target.Height >= size.Height)
             {
-                // 넓은 덩어리(끊긴 보드 등)는 가운데에
+                // 넓은 덩어리는 가운데에
                 var inside = new Rect(new Point(Math.Round(target.X + (target.Width - size.Width) / 2), Math.Round(target.Y + (target.Height - size.Height) / 2)), size);
                 place = occupied.Any(o => o.IntersectsWith(inside)) ? null : inside;
             }
@@ -328,7 +328,7 @@ public sealed class ZoneGridControl : FrameworkElement
 
             if (place is not { } rect) continue;
             occupied.Add(rect);
-            dc.DrawRoundedRectangle(c.Status == DetectorStatus.Offline ? palette.OfflineLabel : palette.FillOf(c.Status), palette.CalloutPen, rect, 4, 4);
+            dc.DrawRoundedRectangle(palette.FillOf(c.Status), palette.CalloutPen, rect, 4, 4);
             dc.DrawText(text, new Point(rect.X + rect.Width / 2, rect.Y + 4));
 
             (FormattedText, Size) CalloutText(string value)
@@ -404,7 +404,7 @@ public sealed class ZoneGridControl : FrameworkElement
                 int board = (bay - 1) / layout.BoardBays;
                 if (board >= boardIds.Count) break;
                 var area = layout.CellsRect(bay, Math.Min(lastBay, bay + layout.BoardBays - 1), 0, 0);
-                var text = Label($"보드 {boardIds[board]}", fontSize, palette, pixelsPerDip);
+                var text = Label($"CRP {boardIds[board]}", fontSize, palette, pixelsPerDip);
                 if (text.Width > area.Width) text = Label(boardIds[board], fontSize, palette, pixelsPerDip);
                 if (text.Width <= area.Width) dc.DrawText(text, new Point(area.X, layout.BandTop(band) - text.Height - 2));
             }
@@ -432,7 +432,6 @@ public sealed class ZoneGridControl : FrameworkElement
         public required Pen SelectionPen { get; init; }
         public required Brush TextDark { get; init; }
         public required Brush TextSecondary { get; init; }
-        public required Brush OfflineLabel { get; init; }
         public required Pen CalloutPen { get; init; }
         public required Brush TextMuted { get; init; }
 
@@ -476,7 +475,6 @@ public sealed class ZoneGridControl : FrameworkElement
                 TextDark = Get("TextPrimaryBrush", Colors.Black),
                 TextMuted = Get("TextSecondaryBrush", Colors.Gray),
                 TextSecondary = Get("DetectorNormalTextBrush", Colors.DimGray),
-                OfflineLabel = Get("TextSecondaryBrush", Colors.DimGray),
                 CalloutPen = MakePen(Get("SurfaceBrush", Colors.White), 1.5),
             };
             return s_cached;
