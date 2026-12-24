@@ -5,7 +5,7 @@ namespace FireDetectionTemplate.Views.Controls;
 
 /// <summary>
 /// 상단 바 배치: 자식을 왼쪽부터 차례로 놓고, HorizontalAlignment가 Right인 자식들은 오른쪽 끝에 모읍니다.
-/// 폭이 모자라면 <see cref="HideWhenNarrowProperty"/>를 켠 자식(날짜)을 숨기고, 그래도 모자라면 첫 자식(회사 로고·시스템 이름)을 줄입니다.
+/// 폭이 모자라면 <see cref="HideWhenNarrowProperty"/>를 켠 자식(날짜)을 숨기고, 그래도 모자라면 첫 자식(회사 로고·시스템 이름)을 작게 줄입니다.
 /// 그래서 탭·상태 수·시계·종료 버튼은 잘리지 않습니다.
 /// </summary>
 public sealed class HeaderBarPanel : Panel
@@ -82,8 +82,8 @@ public sealed class HeaderBarPanel : Panel
 /// <summary>상단 바 폭 계산 (화면 없이 확인할 수 있게 분리)</summary>
 public static class HeaderBarLayout
 {
-    /// <summary>로고·이름이 이보다 좁아지면 글자 조각만 남으므로 아예 숨깁니다.</summary>
-    public const double MinFirstWidth = 80;
+    /// <summary>로고·이름은 통째로 작아지므로, 원래 크기의 이 비율보다 작아져야 하면 읽을 수 없어 아예 숨깁니다 (18px 글자가 약 10px).</summary>
+    public const double MinFirstScale = 0.55;
 
     /// <param name="available">상단 바 안쪽 폭</param>
     /// <param name="first">로고·이름이 원하는 폭</param>
@@ -93,7 +93,7 @@ public static class HeaderBarLayout
     {
         bool showOptional = first + others + optional <= available;
         double width = Math.Min(first, FirstWidth(available, showOptional ? others + optional : others));
-        return (width < first && width < MinFirstWidth ? 0 : width, showOptional);
+        return (width < first * MinFirstScale ? 0 : width, showOptional);
     }
 
     /// <param name="available">상단 바 안쪽 폭</param>

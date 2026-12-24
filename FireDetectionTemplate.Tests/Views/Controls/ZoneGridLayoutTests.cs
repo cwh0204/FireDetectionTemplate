@@ -189,6 +189,19 @@ public class ZoneGridLayoutTests
         => Assert.Equal(bands, ZoneGridLayout.Fit(bays, levels, width, height, 2, 64, fold: ZoneGridFold.Card(16)).Bands);
 
     [Theory]
+    [InlineData(46, 14, 429, 151)]  // 구역 8개를 세 열로 놓은 카드
+    [InlineData(46, 14, 429, 600)]  // 높이가 남아도 세로로 길게 늘리지 않음
+    [InlineData(70, 13, 670, 300)]
+    public void 상태판_카드의_칸은_정사각형에_가깝다(int bays, int levels, double width, double height)
+    {
+        var layout = ZoneGridLayout.Fit(bays, levels, width, height, 2, 64, fold: ZoneGridFold.Card(16));
+
+        Assert.InRange(layout.CellHeight, layout.CellWidth / ZoneGridLayout.MaxWide, (layout.CellWidth + 0.5) * 1.3); // 0.5px 단위로 내리는 오차 허용
+        Assert.True(layout.CellWidth >= 9, $"{layout.CellWidth}x{layout.CellHeight}");
+        Assert.True(layout.TotalSize.Width <= width && layout.TotalSize.Height <= height, $"{layout.TotalSize}");
+    }
+
+    [Theory]
     [InlineData(1234, 747)]
     [InlineData(580, 350)]
     public void 접어도_모든_칸을_눌러_찾을_수_있다(double width, double height)

@@ -11,7 +11,7 @@ public readonly record struct ZoneCardLayout(int Columns, int Rows, double CardW
     public const double Gap = 16;
     public const double MinCardWidth = 400;
 
-    /// <summary>이름, 배지 세 줄, 최고·평균 온도가 겹치지 않는 높이</summary>
+    /// <summary>위쪽 구역 정보 두 줄 아래에 격자가 알아볼 만한 크기로 들어가는 높이</summary>
     public const double MinCardHeight = 244;
 
     /// <summary>

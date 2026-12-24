@@ -733,29 +733,31 @@
 
     <!--  상단 바 로고·시스템 이름 (DataContext: BrandViewModel). 상단 바와 설정 화면 미리보기가 같이 씀  -->
     <DataTemplate x:Key="BrandMarkTemplate">
-        <!--  DockPanel: 상단 바가 좁으면 이름이 "…"으로 줄어듦  -->
-        <DockPanel VerticalAlignment="Center">
-            <Border x:Name="logoBox"
-                    Margin="0,0,14,0"
-                    DockPanel.Dock="Left"
-                    VerticalAlignment="Center"
-                    CornerRadius="6"
-                    Visibility="Collapsed">
-                <Image MaxWidth="160"
-                       Height="32"
-                       RenderOptions.BitmapScalingMode="HighQuality"
-                       Source="{Binding Logo}"
-                       Stretch="Uniform" />
-            </Border>
-            <TextBlock MaxWidth="340"
-                       VerticalAlignment="Center"
-                       FontSize="18"
-                       FontWeight="Bold"
-                       Foreground="White"
-                       Text="{Binding Name}"
-                       TextTrimming="CharacterEllipsis"
-                       ToolTip="{Binding Name}" />
-        </DockPanel>
+        <!--  이름은 "…"으로 자르지 않는다. 자리가 모자라면 로고와 이름을 같은 비율로 줄여 끝까지 보이게 함  -->
+        <Viewbox HorizontalAlignment="Left"
+                 VerticalAlignment="Center"
+                 Stretch="Uniform"
+                 StretchDirection="DownOnly">
+            <StackPanel Orientation="Horizontal">
+                <Border x:Name="logoBox"
+                        Margin="0,0,14,0"
+                        VerticalAlignment="Center"
+                        CornerRadius="6"
+                        Visibility="Collapsed">
+                    <Image MaxWidth="160"
+                           Height="32"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           Source="{Binding Logo}"
+                           Stretch="Uniform" />
+                </Border>
+                <TextBlock VerticalAlignment="Center"
+                           FontSize="18"
+                           FontWeight="Bold"
+                           Foreground="White"
+                           Text="{Binding Name}"
+                           ToolTip="{Binding Name}" />
+            </StackPanel>
+        </Viewbox>
         <DataTemplate.Triggers>
             <DataTrigger Binding="{Binding HasLogo}" Value="True">
                 <Setter TargetName="logoBox" Property="Visibility" Value="Visible" />

@@ -18,11 +18,14 @@ public readonly record struct ZoneGridFold(
     int BoardBays, double BoardGap, double Top, double BandGap,
     double GoodWidth, double GoodHeight, double WidthWeight, double HeightWeight, bool ShowsValues)
 {
+    /// <summary>칸 높이는 너비의 이 배수까지만 늘린다.</summary>
+    public double MaxTall { get; init; } = ZoneGridLayout.MaxTall;
+
     /// <summary>구역 상세: 칸 안 온도 글자가 가장 커지게</summary>
     public static ZoneGridFold Detail(int boardBays) => new(boardBays, 6, 20, 6, 16, 14, 0.62, 0.7, true);
 
-    /// <summary>상태판 카드: 연이 이어져 보이게 한 줄로 두고, 칸 너비가 4px도 안 될 때만 접는다</summary>
-    public static ZoneGridFold Card(int boardBays) => new(boardBays, 3, 0, 10, 4, 0, 1, 1, false);
+    /// <summary>상태판 카드: 연이 이어져 보이게 한 줄로 두고, 칸 너비가 4px도 안 될 때만 접는다. 칸은 정사각형에 가깝게 둔다.</summary>
+    public static ZoneGridFold Card(int boardBays) => new(boardBays, 3, 0, 10, 4, 0, 1, 1, false) { MaxTall = 1.3 };
 }
 
 /// <summary>
@@ -35,7 +38,7 @@ public readonly record struct ZoneGridFold(
 /// </remarks>
 public readonly record struct ZoneGridLayout(int Bays, int Levels, double CellWidth, double CellHeight, double Left, double Bottom)
 {
-    /// <summary>칸 높이는 너비의 이 배수까지만 늘린다.</summary>
+    /// <summary>칸 높이는 너비의 이 배수까지만 늘린다 (<see cref="ZoneGridFold.MaxTall"/>로 바꿀 수 있음).</summary>
     public const double MaxTall = 3.0;
 
     /// <summary>칸 너비는 높이의 이 배수까지만 늘린다.</summary>
@@ -93,7 +96,7 @@ public readonly record struct ZoneGridLayout(int Bays, int Levels, double CellWi
         if (bays < 1 || levels < 1) return new ZoneGridLayout(Math.Max(bays, 0), Math.Max(levels, 0), 0, 0, left, bottom);
         if (fold is not { BoardBays: > 0 } f)
         {
-            return Create(bays, levels, bays, (width - left) / bays, (height - bottom) / levels, minCell, maxCell, left, bottom, default);
+            return Create(bays, levels, bays, (width - left) / bays, (height - bottom) / levels, minCell, maxCell, left, bottom, null);
         }
 
         int boards = (bays + f.BoardBays - 1) / f.BoardBays;
@@ -127,20 +130,20 @@ public readonly record struct ZoneGridLayout(int Bays, int Levels, double CellWi
     }
 
     private static ZoneGridLayout Create(int bays, int levels, int foldBays, double rawWidth, double rawHeight,
-        double minCell, double maxCell, double left, double bottom, ZoneGridFold fold)
+        double minCell, double maxCell, double left, double bottom, ZoneGridFold? fold)
     {
         double cellWidth = CellSize(rawWidth, minCell, maxCell);
         double cellHeight = CellSize(rawHeight, minCell, maxCell);
         return new ZoneGridLayout(bays, levels,
             HalfPixel(Math.Min(cellWidth, cellHeight * MaxWide)),
-            HalfPixel(Math.Min(cellHeight, cellWidth * MaxTall)),
+            HalfPixel(Math.Min(cellHeight, cellWidth * (fold?.MaxTall ?? MaxTall))),
             left, bottom)
         {
             FoldBays = foldBays,
-            BoardBays = fold.BoardBays,
-            BoardGap = fold.BoardGap,
-            Top = fold.Top,
-            BandGap = fold.BandGap,
+            BoardBays = fold?.BoardBays ?? 0,
+            BoardGap = fold?.BoardGap ?? 0,
+            Top = fold?.Top ?? 0,
+            BandGap = fold?.BandGap ?? 0,
         };
     }
 

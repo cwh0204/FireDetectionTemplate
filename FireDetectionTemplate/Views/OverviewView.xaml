@@ -98,37 +98,46 @@
                                         CommandParameter="{Binding}"
                                         Style="{StaticResource ZoneCardButtonStyle}">
                                     <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="176" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <DockPanel Margin="0,0,12,0">
-                                            <StackPanel DockPanel.Dock="Bottom">
-                                                <TextBlock FontSize="14"
-                                                           Foreground="{StaticResource TextSecondaryBrush}"
-                                                           Text="최고 온도" />
-                                                <TextBlock FontSize="28"
-                                                           Style="{StaticResource MaxTemperatureTextStyle}"
-                                                           Text="{Binding MaxText}" />
-                                                <TextBlock FontSize="14"
-                                                           Foreground="{StaticResource TextSecondaryBrush}"
-                                                           Text="{Binding AverageText, StringFormat=평균 {0}}" />
-                                            </StackPanel>
-                                            <StackPanel>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
+
+                                        <!-- 구역 정보는 위에 모아, 격자가 카드 너비를 모두 쓰게 한다 -->
+                                        <StackPanel Margin="0,0,0,12">
+                                            <DockPanel>
+                                                <StackPanel Margin="12,0,0,0"
+                                                            DockPanel.Dock="Right"
+                                                            Orientation="Horizontal">
+                                                    <TextBlock Margin="0,0,6,2"
+                                                               VerticalAlignment="Bottom"
+                                                               FontSize="14"
+                                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                                               Text="최고" />
+                                                    <TextBlock VerticalAlignment="Bottom"
+                                                               FontSize="23"
+                                                               Style="{StaticResource MaxTemperatureTextStyle}"
+                                                               Text="{Binding MaxText}" />
+                                                    <TextBlock Margin="14,0,0,2"
+                                                               VerticalAlignment="Bottom"
+                                                               FontSize="14"
+                                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                                               Text="{Binding AverageText, StringFormat=평균 {0}}" />
+                                                </StackPanel>
                                                 <TextBlock FontSize="23"
                                                            FontWeight="Bold"
                                                            Foreground="{StaticResource TextPrimaryBrush}"
                                                            Text="{Binding Name}"
                                                            TextTrimming="CharacterEllipsis"
                                                            ToolTip="{Binding Name}" />
-                                                <ItemsControl Margin="0,8,0,0"
-                                                              ItemsSource="{Binding Badges}"
-                                                              Style="{StaticResource StatusBadgeListStyle}" />
-                                            </StackPanel>
-                                        </DockPanel>
+                                            </DockPanel>
+                                            <ItemsControl Margin="0,6,0,0"
+                                                          ItemsSource="{Binding Badges}"
+                                                          Style="{StaticResource StatusBadgeListStyle}" />
+                                        </StackPanel>
 
                                         <!-- 구역이 하나면 바로 칸별 온도를 보여 주고, 칸을 누르면 그 칸의 상세로 간다 -->
-                                        <controls:ZoneGridControl Grid.Column="1"
+                                        <controls:ZoneGridControl Grid.Row="1"
                                                                   HorizontalAlignment="Left"
                                                                   VerticalAlignment="Center"
                                                                   CellCommand="{Binding DataContext.OpenCellCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
