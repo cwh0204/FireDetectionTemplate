@@ -97,7 +97,7 @@ public class SettingsFileTests
     {
         var config = SettingsFile.Parse(Json.Replace("\"levelCount\": 13", "\"levelCount\": 17"), Saved).Config;
 
-        Assert.Contains(MonitoringConfigValidator.Validate(config), e => e.Message.Contains("단 수"));
+        Assert.Contains(MonitoringConfigValidator.Validate(config), e => e.Message.Contains("마지막 단 번호"));
     }
 
     [Fact]

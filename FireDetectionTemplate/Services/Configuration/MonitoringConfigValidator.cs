@@ -107,7 +107,7 @@ public static class MonitoringConfigValidator
                 errors.Add(new(at, $"연 수는 1~{MaxBayCount} 사이여야 합니다."));
 
             if (zone.LevelCount is < 1 or > CrpLimits.MaxLevels)
-                errors.Add(new(at, $"단 수는 1~{CrpLimits.MaxLevels} 사이여야 합니다 (CRP 최대 {CrpLimits.MaxLevels}단)."));
+                errors.Add(new(at, $"마지막 단 번호는 0~{CrpLimits.MaxLevels - 1} 사이여야 합니다 (단은 0부터, CRP 최대 {CrpLimits.MaxLevels}개)."));
 
             int requiredBoards = CrpLimits.RequiredBoardCount(zone.BayCount);
             if (zone.BayCount >= 1 && zone.BoardIds.Count != requiredBoards)

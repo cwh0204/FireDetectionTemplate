@@ -313,7 +313,7 @@
                             <TextBlock Style="{StaticResource FigureLabelStyle}" Text="감지기" />
                             <TextBlock Style="{StaticResource FigureValueStyle}" Text="{Binding DetailZone.DetectorCount, StringFormat={}{0:N0}개}" />
                             <TextBlock Margin="12,0,0,3" Style="{StaticResource FigureLabelStyle}">
-                                <Run Text="{Binding DetailZone.BayCount, Mode=OneWay}" /><Run Text="연 × " /><Run Text="{Binding DetailZone.LevelCount, Mode=OneWay}" /><Run Text="단" />
+                                <Run Text="{Binding DetailZone.BayCount, Mode=OneWay}" /><Run Text="연 × 0~" /><Run Text="{Binding DetailZone.LastLevel, Mode=OneWay}" /><Run Text="단" />
                             </TextBlock>
                         </StackPanel>
 

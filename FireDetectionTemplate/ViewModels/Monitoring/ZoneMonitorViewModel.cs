@@ -30,7 +30,7 @@ public sealed partial class ZoneMonitorViewModel : ObservableObject
     public int ZoneId { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Name), nameof(BayCount), nameof(LevelCount), nameof(DetectorCount))]
+    [NotifyPropertyChangedFor(nameof(Name), nameof(BayCount), nameof(LevelCount), nameof(LastLevel), nameof(DetectorCount))]
     private ZoneConfig _config = null!; // 생성자의 Reset에서 정함
 
     public string Name => Config.Name;
@@ -38,6 +38,9 @@ public sealed partial class ZoneMonitorViewModel : ObservableObject
     public int BayCount => Config.BayCount;
 
     public int LevelCount => Config.LevelCount;
+
+    /// <summary>마지막 단 번호 (단은 0부터)</summary>
+    public int LastLevel => Config.LevelCount - 1;
 
     public int DetectorCount => Config.DetectorCount;
 

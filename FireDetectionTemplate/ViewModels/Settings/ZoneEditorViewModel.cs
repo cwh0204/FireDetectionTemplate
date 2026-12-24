@@ -33,7 +33,7 @@ public sealed partial class ZoneEditorViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Summary), nameof(NumberRange))]
-    private string _levelCountText;
+    private string _lastLevelText;
 
     public ObservableCollection<BoardSlotViewModel> Boards { get; } = [];
 
@@ -53,7 +53,7 @@ public sealed partial class ZoneEditorViewModel : ObservableObject
         _detectorKind = config.DetectorKind;
         _channel = channel;
         _bayCountText = NumberText.Format(config.BayCount);
-        _levelCountText = NumberText.Format(config.LevelCount);
+        _lastLevelText = NumberText.Format(config.LevelCount - 1); // 화면은 마지막 단 번호, 저장은 단 개수
         _suggestFirstBoardId = suggestFirstBoardId;
         _onChanged = onChanged;
 
@@ -69,13 +69,13 @@ public sealed partial class ZoneEditorViewModel : ObservableObject
 
     /// <summary>목록에 표시하는 한 줄 요약</summary>
     public string Summary => TryGetSize(out int bays, out int levels)
-        ? $"{bays}연 × {levels}단 · 감지기 {bays * levels:N0}개"
-        : "연·단 수를 확인하세요";
+        ? $"1~{bays}연 × 0~{levels - 1}단 · 감지기 {bays * levels:N0}개"
+        : "연 개수와 마지막 단 번호를 확인하세요";
 
-    /// <summary>입력한 개수로 정해지는 실제 연·단 번호 (단은 0부터라 16단이면 0~15단)</summary>
+    /// <summary>마지막 단 번호 입력 안내 (단은 0부터라 14를 넣으면 15개)</summary>
     public string NumberRange => TryGetSize(out int bays, out int levels) && levels <= CrpLimits.MaxLevels
-        ? $"번호는 1~{bays}연, 0~{levels - 1}단이 됩니다."
-        : $"단은 {CrpLimits.MaxLevels}개(0~{CrpLimits.MaxLevels - 1}단)까지 넣을 수 있습니다.";
+        ? $"단은 0부터 세므로 0~{levels - 1}단, 모두 {levels}개입니다."
+        : $"마지막 단 번호는 {CrpLimits.MaxLevels - 1}까지 넣을 수 있습니다 (0~{CrpLimits.MaxLevels - 1}단).";
 
     public string BoardHint => TryParse(BayCountText, out int bays) && bays > 0
         ? $"{bays}연 → CRP {CrpLimits.RequiredBoardCount(bays)}개 (CRP 1개당 최대 {CrpLimits.BaysPerBoard}연 × {CrpLimits.MaxLevels}단)"
@@ -113,7 +113,7 @@ public sealed partial class ZoneEditorViewModel : ObservableObject
             Name.Trim(),
             DetectorKind,
             NumberText.ParseInt(BayCountText, at, "연 수", inputErrors),
-            NumberText.ParseInt(LevelCountText, at, "단 수", inputErrors),
+            NumberText.ParseInt(LastLevelText, at, "마지막 단 번호", inputErrors) + 1,
             Channel?.Id ?? 0,
             Boards.Select(b => MonitoringConfigValidator.NormalizeBoardId(b.BoardId)).ToList());
     }
@@ -164,8 +164,9 @@ public sealed partial class ZoneEditorViewModel : ObservableObject
 
     private bool TryGetSize(out int bays, out int levels)
     {
-        levels = 0;
-        return TryParse(BayCountText, out bays) & TryParse(LevelCountText, out levels) && bays > 0 && levels > 0;
+        bool parsed = TryParse(BayCountText, out bays) & TryParse(LastLevelText, out int lastLevel);
+        levels = lastLevel + 1;
+        return parsed && bays > 0 && levels > 0;
     }
 
     private static bool TryParse(string text, out int value)

@@ -59,18 +59,47 @@ public class ZoneEditorBoardIdTests
     }
 
     [Theory]
-    [InlineData("16", "16", "번호는 1~16연, 0~15단이 됩니다.")]
-    [InlineData("70", "13", "번호는 1~70연, 0~12단이 됩니다.")]
-    [InlineData("16", "1", "번호는 1~16연, 0~0단이 됩니다.")]
-    [InlineData("16", "17", "단은 16개(0~15단)까지 넣을 수 있습니다.")]
-    [InlineData("16", "", "단은 16개(0~15단)까지 넣을 수 있습니다.")]
-    public void 개수를_넣으면_실제_연_단_번호를_알려_준다(string bays, string levels, string expected)
+    [InlineData("15", "단은 0부터 세므로 0~15단, 모두 16개입니다.")]
+    [InlineData("14", "단은 0부터 세므로 0~14단, 모두 15개입니다.")]
+    [InlineData("0", "단은 0부터 세므로 0~0단, 모두 1개입니다.")]
+    [InlineData("16", "마지막 단 번호는 15까지 넣을 수 있습니다 (0~15단).")]
+    [InlineData("-1", "마지막 단 번호는 15까지 넣을 수 있습니다 (0~15단).")]
+    [InlineData("", "마지막 단 번호는 15까지 넣을 수 있습니다 (0~15단).")]
+    public void 마지막_단_번호를_넣으면_단_범위와_개수를_알려_준다(string lastLevel, string expected)
     {
         var editor = Editor("001");
-        editor.BayCountText = bays;
-        editor.LevelCountText = levels;
+        editor.LastLevelText = lastLevel;
 
         Assert.Equal(expected, editor.NumberRange);
+    }
+
+    [Fact]
+    public void 단은_마지막_번호로_보여_주고_개수로_저장한다()
+    {
+        var editor = Editor("001"); // 단 14개
+
+        Assert.Equal("13", editor.LastLevelText);
+        Assert.Equal(14, editor.ToConfig([]).LevelCount); // 고치지 않으면 그대로
+
+        editor.LastLevelText = "14";
+
+        Assert.Equal(15, editor.ToConfig([]).LevelCount);
+        Assert.Equal("1~16연 × 0~14단 · 감지기 240개", editor.Summary);
+    }
+
+    [Theory]
+    [InlineData("0", true)]
+    [InlineData("15", true)]
+    [InlineData("16", false)]
+    [InlineData("-1", false)]
+    public void 마지막_단_번호는_0부터_15까지만_저장된다(string lastLevel, bool valid)
+    {
+        var editor = Editor("001");
+        editor.LastLevelText = lastLevel;
+        var channel = new ChannelConfig(1, "CRP", TransportKind.TcpServer, ProtocolKind.Crp, 5000, null, null, null, 12, true);
+        var config = new MonitoringConfig([channel], [editor.ToConfig([]) with { ChannelId = 1 }], ThresholdSettings.Default);
+
+        Assert.Equal(valid, MonitoringConfigValidator.Validate(config).Count == 0);
     }
 
     [Fact]

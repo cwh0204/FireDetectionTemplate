@@ -123,7 +123,7 @@ public sealed class MonitoringConfigValidatorTests
     public void 단_수가_1에서_16을_벗어나면_오류(int levels)
     {
         var config = TwoLines() with { Zones = [Zone(1, "1라인", 16, levels, 1, "001")] };
-        AssertSingleError(config, "단 수");
+        AssertSingleError(config, "마지막 단 번호");
     }
 
     [Fact]

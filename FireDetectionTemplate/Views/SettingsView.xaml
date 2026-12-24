@@ -260,11 +260,11 @@
                                                      Text="{Binding BayCountText, UpdateSourceTrigger=PropertyChanged}" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="2">
-                                            <TextBlock Style="{StaticResource FormLabelStyle}" Text="단 개수" />
-                                            <TextBox x:Name="LevelCountBox"
-                                                     AutomationProperties.Name="단 수"
+                                            <TextBlock Style="{StaticResource FormLabelStyle}" Text="마지막 단 번호" />
+                                            <TextBox x:Name="LastLevelBox"
+                                                     AutomationProperties.Name="마지막 단 번호"
                                                      Style="{StaticResource FieldTextBox}"
-                                                     Text="{Binding LevelCountText, UpdateSourceTrigger=PropertyChanged}" />
+                                                     Text="{Binding LastLevelText, UpdateSourceTrigger=PropertyChanged}" />
                                         </StackPanel>
                                     </Grid>
 
